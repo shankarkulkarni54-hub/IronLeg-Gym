@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Dumbbell,
   TrendingUp,
@@ -10,6 +10,7 @@ import {
   Timer,
   Cloud,
   CloudOff,
+  RefreshCw,
 } from 'lucide-react';
 import { DEFAULT_EXERCISES } from './data/exercises';
 import {
@@ -91,95 +92,121 @@ export default function App() {
     saveLocalCustomExercises(customExercises);
   }, [customExercises]);
 
-  // Network listeners + initial Supabase pull
+  // Pull-to-refresh state
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const touchStartYRef = useRef(null);
+
+  const refreshFromSupabase = useCallback(async () => {
+    if (!supabase || !navigator.onLine) {
+      setSyncState(navigator.onLine ? 'local' : 'offline');
+      return;
+    }
+    setSyncState('syncing');
+    const remote = await pullFromSupabase();
+    if (!remote) {
+      setSyncState(navigator.onLine ? 'local' : 'offline');
+      return;
+    }
+
+    if (remote.logs && remote.logs.length > 0) {
+      setLogsByDate((prev) => {
+        const next = { ...prev };
+        for (const row of remote.logs) {
+          const d = row.date;
+          if (!d) continue;
+          const list = next[d] ? [...next[d]] : [];
+          if (!list.some((item) => item.id === row.id)) {
+            list.push({
+              id: row.id,
+              date: row.date,
+              exerciseId: row.exercise_id,
+              exerciseName: row.exercise_name,
+              muscleGroup: row.muscle_group,
+              equipment: row.equipment,
+              trackingType: row.tracking_type || 'weight_reps',
+              sets: Array.isArray(row.sets) ? row.sets : [],
+              updatedAt: row.updated_at,
+            });
+            next[d] = list;
+          }
+        }
+        return next;
+      });
+    }
+
+    if (remote.templates && remote.templates.length > 0) {
+      setTemplates((prev) => {
+        const existingIds = new Set(prev.map((t) => t.id));
+        const merged = [...prev];
+        for (const t of remote.templates) {
+          if (!existingIds.has(t.id)) {
+            merged.push({
+              id: t.id,
+              name: t.name,
+              exercises: Array.isArray(t.exercises) ? t.exercises : [],
+              createdAt: t.created_at,
+            });
+          }
+        }
+        return merged;
+      });
+    }
+
+    if (remote.customExercises && remote.customExercises.length > 0) {
+      setCustomExercises((prev) => {
+        const existingIds = new Set(prev.map((c) => c.id));
+        const merged = [...prev];
+        for (const c of remote.customExercises) {
+          if (!existingIds.has(c.id)) {
+            merged.push({
+              id: c.id,
+              name: c.name,
+              muscleGroup: c.muscle_group,
+              equipment: c.equipment,
+              trackingType: c.tracking_type || 'weight_reps',
+              isCustom: true,
+              createdAt: c.created_at,
+            });
+          }
+        }
+        return merged;
+      });
+    }
+
+    setSyncState('synced');
+  }, []);
+
+  // Network listeners + initial Supabase pull + SW controllerchange reload
   useEffect(() => {
-    const onOnline = () => setSyncState(supabase ? 'synced' : 'local');
+    const onOnline = () => {
+      setSyncState(supabase ? 'synced' : 'local');
+      refreshFromSupabase();
+    };
     const onOffline = () => setSyncState('offline');
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
-    (async () => {
-      if (!supabase || !navigator.onLine) return;
-      setSyncState('syncing');
-      const remote = await pullFromSupabase();
-      if (!remote) {
-        setSyncState(navigator.onLine ? 'local' : 'offline');
-        return;
-      }
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    }
 
-      if (remote.logs && remote.logs.length > 0) {
-        setLogsByDate((prev) => {
-          const next = { ...prev };
-          for (const row of remote.logs) {
-            const d = row.date;
-            if (!d) continue;
-            const list = next[d] ? [...next[d]] : [];
-            if (!list.some((item) => item.id === row.id)) {
-              list.push({
-                id: row.id,
-                date: row.date,
-                exerciseId: row.exercise_id,
-                exerciseName: row.exercise_name,
-                muscleGroup: row.muscle_group,
-                equipment: row.equipment,
-                trackingType: row.tracking_type || 'weight_reps',
-                sets: Array.isArray(row.sets) ? row.sets : [],
-                updatedAt: row.updated_at,
-              });
-              next[d] = list;
-            }
-          }
-          return next;
-        });
-      }
-
-      if (remote.templates && remote.templates.length > 0) {
-        setTemplates((prev) => {
-          const existingIds = new Set(prev.map((t) => t.id));
-          const merged = [...prev];
-          for (const t of remote.templates) {
-            if (!existingIds.has(t.id)) {
-              merged.push({
-                id: t.id,
-                name: t.name,
-                exercises: Array.isArray(t.exercises) ? t.exercises : [],
-                createdAt: t.created_at,
-              });
-            }
-          }
-          return merged;
-        });
-      }
-
-      if (remote.customExercises && remote.customExercises.length > 0) {
-        setCustomExercises((prev) => {
-          const existingIds = new Set(prev.map((c) => c.id));
-          const merged = [...prev];
-          for (const c of remote.customExercises) {
-            if (!existingIds.has(c.id)) {
-              merged.push({
-                id: c.id,
-                name: c.name,
-                muscleGroup: c.muscle_group,
-                equipment: c.equipment,
-                trackingType: c.tracking_type || 'weight_reps',
-                isCustom: true,
-                createdAt: c.created_at,
-              });
-            }
-          }
-          return merged;
-        });
-      }
-
-      setSyncState('synced');
-    })();
+    refreshFromSupabase();
 
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
     };
-  }, []);
+  }, [refreshFromSupabase]);
 
   const currentDayEntries = useMemo(
     () => logsByDate[selectedDate] || [],
@@ -320,8 +347,82 @@ export default function App() {
     setTimerSeconds((s) => Math.max(0, s - 1));
   }, []);
 
+  const handleFullRefresh = useCallback(async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await refreshFromSupabase();
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          } else if (reg.installing) {
+            reg.installing.addEventListener('statechange', (e) => {
+              if (e.target.state === 'installed' && navigator.serviceWorker.controller) {
+                window.location.reload();
+              }
+            });
+          }
+        }
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [isRefreshing, refreshFromSupabase]);
+
+  const handleTouchStart = (e) => {
+    if (showExercisePicker || showTemplates || plateCalcState.open) return;
+    if (window.scrollY <= 0) {
+      touchStartYRef.current = e.touches[0].clientY;
+    } else {
+      touchStartYRef.current = null;
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    if (touchStartYRef.current === null || isRefreshing) return;
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 0 && window.scrollY <= 0) {
+      setPullDistance(Math.min(84, delta * 0.5));
+    } else {
+      setPullDistance(0);
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pullDistance >= 56 && !isRefreshing) {
+      handleFullRefresh();
+    }
+    setPullDistance(0);
+    touchStartYRef.current = null;
+  };
+
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col"
+    >
+      {(pullDistance > 10 || isRefreshing) && (
+        <div
+          className="flex items-center justify-center gap-2 text-xs font-semibold text-emerald-400 bg-[#0B0E14] overflow-hidden transition-all"
+          style={{ height: isRefreshing ? 40 : Math.min(48, pullDistance) }}
+        >
+          <RefreshCw
+            className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
+          />
+          <span>
+            {isRefreshing
+              ? 'Syncing & checking updates...'
+              : pullDistance >= 56
+                ? 'Release to refresh'
+                : 'Pull down to refresh'}
+          </span>
+        </div>
+      )}
       {/* Top App Bar */}
       <header className="sticky top-0 z-30 bg-[#0B0E14]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
         <div className="max-w-2xl mx-auto flex items-center justify-between">

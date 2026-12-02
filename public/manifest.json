@@ -2,14 +2,15 @@
   "name": "Ironleg Gym",
   "short_name": "Ironleg",
   "description": "Personal strength-training tracker inspired by GymMane",
-  "start_url": "/",
+  "start_url": "/IronLeg-Gym/",
+  "scope": "/IronLeg-Gym/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0B0E14",
   "theme_color": "#0B0E14",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/IronLeg-Gym/icon.svg",
       "sizes": "192x192 512x512 any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
