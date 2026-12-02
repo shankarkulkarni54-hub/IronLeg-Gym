@@ -1,0 +1,628 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  Dumbbell,
+  TrendingUp,
+  CalendarDays,
+  BookOpen,
+  Plus,
+  Layers,
+  Disc,
+  Timer,
+  Cloud,
+  CloudOff,
+} from 'lucide-react';
+import { DEFAULT_EXERCISES } from './data/exercises';
+import {
+  loadLocalLogs,
+  saveLocalLogs,
+  loadLocalTemplates,
+  saveLocalTemplates,
+  loadLocalCustomExercises,
+  saveLocalCustomExercises,
+  syncWorkoutEntryToSupabase,
+  deleteWorkoutEntryFromSupabase,
+  syncTemplateToSupabase,
+  deleteTemplateFromSupabase,
+  syncCustomExerciseToSupabase,
+  pullFromSupabase,
+  supabase,
+} from './lib/supabase';
+import {
+  calcEntryVolume,
+  generateId,
+  isExercisePR,
+  toDateKey,
+} from './utils/workoutMath';
+import DateStrip from './components/DateStrip';
+import BodyMapSVG from './components/BodyMapSVG';
+import WorkoutEntryCard from './components/WorkoutEntryCard';
+import ExercisePickerModal from './components/ExercisePickerModal';
+import PlateCalculatorModal from './components/PlateCalculatorModal';
+import RestTimerBar from './components/RestTimerBar';
+import TemplatesModal from './components/TemplatesModal';
+import ProgressTab from './components/ProgressTab';
+import HistoryTab from './components/HistoryTab';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('log'); // 'log' | 'progress' | 'history'
+  const [selectedDate, setSelectedDate] = useState(() => toDateKey());
+  const [muscleFilter, setMuscleFilter] = useState(null);
+
+  // Offline-first state
+  const [logsByDate, setLogsByDate] = useState(() => loadLocalLogs());
+  const [templates, setTemplates] = useState(() => loadLocalTemplates());
+  const [customExercises, setCustomExercises] = useState(() =>
+    loadLocalCustomExercises()
+  );
+  const [syncState, setSyncState] = useState(() =>
+    !navigator.onLine ? 'offline' : supabase ? 'synced' : 'local'
+  );
+
+  // Modals
+  const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [plateCalcState, setPlateCalcState] = useState({
+    open: false,
+    initialWeight: 60,
+    onApply: null,
+  });
+
+  // Rest Timer
+  const [showTimer, setShowTimer] = useState(false);
+  const [defaultRestSec, setDefaultRestSec] = useState(90);
+  const [timerSeconds, setTimerSeconds] = useState(90);
+  const [timerRunning, setTimerRunning] = useState(false);
+
+  const allExercises = useMemo(
+    () => [...customExercises, ...DEFAULT_EXERCISES],
+    [customExercises]
+  );
+
+  // Persist to localStorage on change
+  useEffect(() => {
+    saveLocalLogs(logsByDate);
+  }, [logsByDate]);
+
+  useEffect(() => {
+    saveLocalTemplates(templates);
+  }, [templates]);
+
+  useEffect(() => {
+    saveLocalCustomExercises(customExercises);
+  }, [customExercises]);
+
+  // Network listeners + initial Supabase pull
+  useEffect(() => {
+    const onOnline = () => setSyncState(supabase ? 'synced' : 'local');
+    const onOffline = () => setSyncState('offline');
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+
+    (async () => {
+      if (!supabase || !navigator.onLine) return;
+      setSyncState('syncing');
+      const remote = await pullFromSupabase();
+      if (!remote) {
+        setSyncState(navigator.onLine ? 'local' : 'offline');
+        return;
+      }
+
+      if (remote.logs && remote.logs.length > 0) {
+        setLogsByDate((prev) => {
+          const next = { ...prev };
+          for (const row of remote.logs) {
+            const d = row.date;
+            if (!d) continue;
+            const list = next[d] ? [...next[d]] : [];
+            if (!list.some((item) => item.id === row.id)) {
+              list.push({
+                id: row.id,
+                date: row.date,
+                exerciseId: row.exercise_id,
+                exerciseName: row.exercise_name,
+                muscleGroup: row.muscle_group,
+                equipment: row.equipment,
+                trackingType: row.tracking_type || 'weight_reps',
+                sets: Array.isArray(row.sets) ? row.sets : [],
+                updatedAt: row.updated_at,
+              });
+              next[d] = list;
+            }
+          }
+          return next;
+        });
+      }
+
+      if (remote.templates && remote.templates.length > 0) {
+        setTemplates((prev) => {
+          const existingIds = new Set(prev.map((t) => t.id));
+          const merged = [...prev];
+          for (const t of remote.templates) {
+            if (!existingIds.has(t.id)) {
+              merged.push({
+                id: t.id,
+                name: t.name,
+                exercises: Array.isArray(t.exercises) ? t.exercises : [],
+                createdAt: t.created_at,
+              });
+            }
+          }
+          return merged;
+        });
+      }
+
+      if (remote.customExercises && remote.customExercises.length > 0) {
+        setCustomExercises((prev) => {
+          const existingIds = new Set(prev.map((c) => c.id));
+          const merged = [...prev];
+          for (const c of remote.customExercises) {
+            if (!existingIds.has(c.id)) {
+              merged.push({
+                id: c.id,
+                name: c.name,
+                muscleGroup: c.muscle_group,
+                equipment: c.equipment,
+                trackingType: c.tracking_type || 'weight_reps',
+                isCustom: true,
+                createdAt: c.created_at,
+              });
+            }
+          }
+          return merged;
+        });
+      }
+
+      setSyncState('synced');
+    })();
+
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const currentDayEntries = useMemo(
+    () => logsByDate[selectedDate] || [],
+    [logsByDate, selectedDate]
+  );
+
+  const trainedMusclesToday = useMemo(
+    () => Array.from(new Set(currentDayEntries.map((e) => e.muscleGroup))),
+    [currentDayEntries]
+  );
+
+  const visibleEntries = useMemo(() => {
+    if (!muscleFilter) return currentDayEntries;
+    return currentDayEntries.filter((e) => e.muscleGroup === muscleFilter);
+  }, [currentDayEntries, muscleFilter]);
+
+  const dayStats = useMemo(() => {
+    let sets = 0;
+    let volume = 0;
+    for (const e of currentDayEntries) {
+      sets += e.sets?.length || 0;
+      if (e.trackingType === 'weight_reps') {
+        volume += calcEntryVolume(e);
+      }
+    }
+    return { sets, volume: Math.round(volume) };
+  }, [currentDayEntries]);
+
+  const handleAddExerciseToDay = (exercise) => {
+    const newEntry = {
+      id: generateId(),
+      date: selectedDate,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      muscleGroup: exercise.muscleGroup,
+      equipment: exercise.equipment,
+      trackingType: exercise.trackingType || 'weight_reps',
+      sets: [
+        {
+          id: generateId(),
+          type: 'N',
+          weight: exercise.trackingType === 'weight_reps' ? 20 : 0,
+          reps: 10,
+          distance: 0,
+          completed: false,
+        },
+      ],
+      updatedAt: new Date().toISOString(),
+    };
+
+    setLogsByDate((prev) => ({
+      ...prev,
+      [selectedDate]: [...(prev[selectedDate] || []), newEntry],
+    }));
+    setShowExercisePicker(false);
+    setActiveTab('log');
+    syncWorkoutEntryToSupabase(newEntry).then((r) => {
+      if (r.ok) setSyncState('synced');
+    });
+  };
+
+  const handleUpdateEntry = (updatedEntry) => {
+    setLogsByDate((prev) => ({
+      ...prev,
+      [selectedDate]: (prev[selectedDate] || []).map((e) =>
+        e.id === updatedEntry.id ? updatedEntry : e
+      ),
+    }));
+    syncWorkoutEntryToSupabase(updatedEntry).then((r) => {
+      if (r.ok) setSyncState('synced');
+    });
+  };
+
+  const handleDeleteEntry = (entryId) => {
+    setLogsByDate((prev) => {
+      const remaining = (prev[selectedDate] || []).filter((e) => e.id !== entryId);
+      const next = { ...prev };
+      if (remaining.length === 0) {
+        delete next[selectedDate];
+      } else {
+        next[selectedDate] = remaining;
+      }
+      return next;
+    });
+    deleteWorkoutEntryFromSupabase(entryId);
+  };
+
+  const handleAddCustomExercise = (ex) => {
+    setCustomExercises((prev) => [ex, ...prev]);
+    syncCustomExerciseToSupabase(ex);
+  };
+
+  const handleSaveTemplate = (tpl) => {
+    setTemplates((prev) => [tpl, ...prev]);
+    syncTemplateToSupabase(tpl);
+  };
+
+  const handleDeleteTemplate = (tplId) => {
+    setTemplates((prev) => prev.filter((t) => t.id !== tplId));
+    deleteTemplateFromSupabase(tplId);
+  };
+
+  const handleLoadTemplate = (tpl) => {
+    const newEntries = tpl.exercises.map((item) => ({
+      id: generateId(),
+      date: selectedDate,
+      exerciseId: item.exerciseId,
+      exerciseName: item.exerciseName,
+      muscleGroup: item.muscleGroup,
+      equipment: item.equipment,
+      trackingType: item.trackingType || 'weight_reps',
+      sets: Array.from({ length: item.setsCount || 3 }, () => ({
+        id: generateId(),
+        type: 'N',
+        weight: item.trackingType === 'weight_reps' ? item.defaultWeight ?? 20 : 0,
+        reps: item.defaultReps ?? 10,
+        distance: 0,
+        completed: false,
+      })),
+      updatedAt: new Date().toISOString(),
+    }));
+
+    setLogsByDate((prev) => ({
+      ...prev,
+      [selectedDate]: [...(prev[selectedDate] || []), ...newEntries],
+    }));
+
+    newEntries.forEach((e) => syncWorkoutEntryToSupabase(e));
+  };
+
+  const triggerAutoRest = useCallback(() => {
+    setTimerSeconds(defaultRestSec);
+    setTimerRunning(true);
+    setShowTimer(true);
+  }, [defaultRestSec]);
+
+  const handleTick = useCallback(() => {
+    setTimerSeconds((s) => Math.max(0, s - 1));
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col">
+      {/* Top App Bar */}
+      <header className="sticky top-0 z-30 bg-[#0B0E14]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+              <Dumbbell className="w-5 h-5 text-slate-950 stroke-[2.5]" />
+            </div>
+            <div>
+              <h1 className="text-base font-extrabold tracking-tight text-white leading-none">
+                IRONLEG
+              </h1>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                {syncState === 'offline' ? (
+                  <CloudOff className="w-3 h-3 text-slate-500" />
+                ) : (
+                  <Cloud className="w-3 h-3 text-emerald-400" />
+                )}
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  {syncState === 'offline'
+                    ? 'Offline Mode'
+                    : syncState === 'syncing'
+                      ? 'Syncing...'
+                      : 'Synced'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Gym Tools */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowTimer((s) => !s);
+                if (!showTimer && timerSeconds === 0) setTimerSeconds(defaultRestSec);
+              }}
+              className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold tabular-nums active:scale-95 ${
+                timerRunning
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                  : 'bg-[#151A23] border-slate-800 text-slate-300'
+              }`}
+              title="Rest Timer"
+            >
+              <Timer className="w-4 h-4" />
+              {timerRunning && (
+                <span>
+                  {Math.floor(timerSeconds / 60)}:
+                  {String(timerSeconds % 60).padStart(2, '0')}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setPlateCalcState({ open: true, initialWeight: 60, onApply: null })
+              }
+              className="w-9 h-9 rounded-xl bg-[#151A23] border border-slate-800 text-slate-300 flex items-center justify-center active:scale-95"
+              title="Barbell Plate Calculator"
+            >
+              <Disc className="w-4 h-4 text-emerald-400" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowTemplates(true)}
+              className="w-9 h-9 rounded-xl bg-[#151A23] border border-slate-800 text-slate-300 flex items-center justify-center active:scale-95"
+              title="Workout Templates"
+            >
+              <Layers className="w-4 h-4 text-emerald-400" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1">
+        {activeTab === 'log' && (
+          <>
+            <DateStrip
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+              logsByDate={logsByDate}
+            />
+
+            <div className="p-3.5 space-y-3.5 pb-28 max-w-2xl mx-auto">
+              {/* Interactive Body Map */}
+              <BodyMapSVG
+                trainedMuscles={trainedMusclesToday}
+                selectedMuscle={muscleFilter}
+                onSelectMuscle={setMuscleFilter}
+              />
+
+              {/* Day Summary + Primary Actions */}
+              <div className="flex items-center justify-between gap-2 bg-[#151A23] border border-slate-800/80 rounded-2xl p-3">
+                <div className="flex items-center gap-4 tabular-nums">
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase text-slate-500">
+                      Sets
+                    </div>
+                    <div className="text-base font-extrabold text-white">
+                      {dayStats.sets}
+                    </div>
+                  </div>
+                  <div className="h-7 w-px bg-slate-800" />
+                  <div>
+                    <div className="text-[10px] font-semibold uppercase text-slate-500">
+                      Volume
+                    </div>
+                    <div className="text-base font-extrabold text-emerald-400">
+                      {dayStats.volume.toLocaleString()} kg
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTemplates(true)}
+                    className="h-10 px-3 rounded-xl bg-[#0B0E14] border border-slate-800 text-xs font-semibold text-slate-200 active:scale-95"
+                  >
+                    Templates
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowExercisePicker(true)}
+                    className="h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 active:scale-95"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    Add Exercise
+                  </button>
+                </div>
+              </div>
+
+              {/* Logged Exercises */}
+              {visibleEntries.length === 0 ? (
+                <div className="bg-[#151A23] border border-dashed border-slate-800 rounded-2xl p-8 text-center space-y-3">
+                  <Dumbbell className="w-10 h-10 text-slate-600 mx-auto" />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-300">
+                      {muscleFilter
+                        ? `No ${muscleFilter} exercises logged today`
+                        : 'No exercises logged for this day'}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Tap "+ Add Exercise" or load a saved routine template.
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowExercisePicker(true)}
+                      className="px-4 h-10 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs active:scale-95"
+                    >
+                      + Add {muscleFilter || 'Exercise'}
+                    </button>
+                    {muscleFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setMuscleFilter(null)}
+                        className="px-4 h-10 rounded-xl bg-[#0B0E14] border border-slate-800 text-slate-300 text-xs font-semibold"
+                      >
+                        Show All
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {visibleEntries.map((entry) => (
+                    <WorkoutEntryCard
+                      key={entry.id}
+                      entry={entry}
+                      dateStr={selectedDate}
+                      logsByDate={logsByDate}
+                      isPR={isExercisePR(logsByDate, selectedDate, entry)}
+                      onUpdateEntry={handleUpdateEntry}
+                      onDeleteEntry={handleDeleteEntry}
+                      onOpenPlateCalc={(initialWeight, onApply) =>
+                        setPlateCalcState({ open: true, initialWeight, onApply })
+                      }
+                      onSetCompleted={triggerAutoRest}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {activeTab === 'progress' && <ProgressTab logsByDate={logsByDate} />}
+
+        {activeTab === 'history' && (
+          <HistoryTab
+            logsByDate={logsByDate}
+            onJumpToDate={(dateStr) => {
+              setSelectedDate(dateStr);
+              setActiveTab('log');
+            }}
+          />
+        )}
+      </main>
+
+      {/* Rest Timer Floating Bar */}
+      {showTimer && (
+        <RestTimerBar
+          timerSeconds={timerSeconds}
+          isRunning={timerRunning}
+          defaultDuration={defaultRestSec}
+          onSelectPreset={(sec) => {
+            setDefaultRestSec(sec);
+            setTimerSeconds(sec);
+            setTimerRunning(true);
+          }}
+          onStart={() => setTimerRunning(true)}
+          onPause={() => setTimerRunning(false)}
+          onReset={() => {
+            setTimerRunning(false);
+            setTimerSeconds(defaultRestSec);
+          }}
+          onClose={() => {
+            setTimerRunning(false);
+            setShowTimer(false);
+          }}
+          onTick={handleTick}
+        />
+      )}
+
+      {/* Bottom Navigation Bar */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#151A23]/95 backdrop-blur-md border-t border-slate-800/80 pb-safe">
+        <div className="max-w-2xl mx-auto grid grid-cols-4 h-16">
+          <button
+            type="button"
+            onClick={() => setActiveTab('log')}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
+              activeTab === 'log' ? 'text-emerald-400' : 'text-slate-500'
+            }`}
+          >
+            <Dumbbell className="w-5 h-5" />
+            Log
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('progress')}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
+              activeTab === 'progress' ? 'text-emerald-400' : 'text-slate-500'
+            }`}
+          >
+            <TrendingUp className="w-5 h-5" />
+            Progress
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
+              activeTab === 'history' ? 'text-emerald-400' : 'text-slate-500'
+            }`}
+          >
+            <CalendarDays className="w-5 h-5" />
+            History
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowExercisePicker(true)}
+            className="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-emerald-400 transition-colors"
+          >
+            <BookOpen className="w-5 h-5" />
+            Exercises
+          </button>
+        </div>
+      </nav>
+
+      {/* Modals */}
+      {showExercisePicker && (
+        <ExercisePickerModal
+          exercises={allExercises}
+          initialMuscle={muscleFilter}
+          onSelectExercise={handleAddExerciseToDay}
+          onAddCustomExercise={handleAddCustomExercise}
+          onClose={() => setShowExercisePicker(false)}
+        />
+      )}
+
+      {showTemplates && (
+        <TemplatesModal
+          templates={templates}
+          currentDayEntries={currentDayEntries}
+          onSaveTemplate={handleSaveTemplate}
+          onLoadTemplate={handleLoadTemplate}
+          onDeleteTemplate={handleDeleteTemplate}
+          onClose={() => setShowTemplates(false)}
+        />
+      )}
+
+      {plateCalcState.open && (
+        <PlateCalculatorModal
+          initialWeight={plateCalcState.initialWeight}
+          onApply={plateCalcState.onApply}
+          onClose={() =>
+            setPlateCalcState({ open: false, initialWeight: 60, onApply: null })
+          }
+        />
+      )}
+    </div>
+  );
+}

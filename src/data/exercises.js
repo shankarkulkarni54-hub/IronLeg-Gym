@@ -1,0 +1,120 @@
+export const MUSCLE_GROUPS = [
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Biceps',
+  'Triceps',
+  'Quads',
+  'Hamstrings',
+  'Calves',
+  'Core',
+  'Cardio',
+];
+
+export const EQUIPMENT_TYPES = [
+  'Barbell',
+  'Dumbbell',
+  'Machine',
+  'Cable',
+  'Bodyweight',
+];
+
+export const TRACKING_TYPES = [
+  { id: 'weight_reps', label: 'Weight × Reps', short: 'kg × reps' },
+  { id: 'reps_only', label: 'Reps Only', short: 'reps' },
+  { id: 'duration_distance', label: 'Duration / Distance', short: 'min / km' },
+];
+
+export const DEFAULT_EXERCISES = [
+  // Chest (8)
+  { id: 'barbell-bench-press', name: 'Barbell Bench Press', muscleGroup: 'Chest', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'incline-barbell-press', name: 'Incline Barbell Bench Press', muscleGroup: 'Chest', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'decline-barbell-press', name: 'Decline Barbell Bench Press', muscleGroup: 'Chest', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-bench-press', name: 'Dumbbell Bench Press', muscleGroup: 'Chest', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'incline-dumbbell-press', name: 'Incline Dumbbell Press', muscleGroup: 'Chest', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-fly', name: 'Dumbbell Chest Fly', muscleGroup: 'Chest', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'cable-crossover', name: 'Cable Crossover', muscleGroup: 'Chest', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'pec-deck-fly', name: 'Pec Deck Machine Fly', muscleGroup: 'Chest', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'chest-press-machine', name: 'Chest Press Machine', muscleGroup: 'Chest', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'push-ups', name: 'Push-Ups', muscleGroup: 'Chest', equipment: 'Bodyweight', trackingType: 'reps_only' },
+
+  // Back (10)
+  { id: 'conventional-deadlift', name: 'Conventional Deadlift', muscleGroup: 'Back', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'barbell-bent-over-row', name: 'Barbell Bent-Over Row', muscleGroup: 'Back', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'pendlay-row', name: 'Pendlay Row', muscleGroup: 'Back', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 't-bar-row', name: 'T-Bar Row', muscleGroup: 'Back', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'one-arm-dumbbell-row', name: 'One-Arm Dumbbell Row', muscleGroup: 'Back', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'lat-pulldown', name: 'Lat Pulldown', muscleGroup: 'Back', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'seated-cable-row', name: 'Seated Cable Row', muscleGroup: 'Back', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'straight-arm-pulldown', name: 'Straight-Arm Cable Pulldown', muscleGroup: 'Back', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'chest-supported-row', name: 'Chest-Supported Row Machine', muscleGroup: 'Back', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'pull-ups', name: 'Pull-Ups', muscleGroup: 'Back', equipment: 'Bodyweight', trackingType: 'reps_only' },
+  { id: 'chin-ups', name: 'Chin-Ups', muscleGroup: 'Back', equipment: 'Bodyweight', trackingType: 'reps_only' },
+
+  // Shoulders (8)
+  { id: 'overhead-barbell-press', name: 'Overhead Barbell Press', muscleGroup: 'Shoulders', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'seated-dumbbell-press', name: 'Seated Dumbbell Shoulder Press', muscleGroup: 'Shoulders', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'arnold-press', name: 'Arnold Press', muscleGroup: 'Shoulders', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-lateral-raise', name: 'Dumbbell Lateral Raise', muscleGroup: 'Shoulders', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-front-raise', name: 'Dumbbell Front Raise', muscleGroup: 'Shoulders', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'cable-lateral-raise', name: 'Cable Lateral Raise', muscleGroup: 'Shoulders', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'face-pull', name: 'Cable Face Pull', muscleGroup: 'Shoulders', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'reverse-pec-deck', name: 'Reverse Pec Deck', muscleGroup: 'Shoulders', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'shoulder-press-machine', name: 'Shoulder Press Machine', muscleGroup: 'Shoulders', equipment: 'Machine', trackingType: 'weight_reps' },
+
+  // Biceps (6)
+  { id: 'barbell-bicep-curl', name: 'Barbell Bicep Curl', muscleGroup: 'Biceps', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'ez-bar-preacher-curl', name: 'EZ-Bar Preacher Curl', muscleGroup: 'Biceps', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-curl', name: 'Alternating Dumbbell Curl', muscleGroup: 'Biceps', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'hammer-curl', name: 'Dumbbell Hammer Curl', muscleGroup: 'Biceps', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'incline-dumbbell-curl', name: 'Incline Dumbbell Curl', muscleGroup: 'Biceps', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'cable-bicep-curl', name: 'Cable Bicep Curl', muscleGroup: 'Biceps', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'preacher-curl-machine', name: 'Preacher Curl Machine', muscleGroup: 'Biceps', equipment: 'Machine', trackingType: 'weight_reps' },
+
+  // Triceps (6)
+  { id: 'close-grip-bench-press', name: 'Close-Grip Bench Press', muscleGroup: 'Triceps', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'skull-crushers', name: 'Barbell Skull Crushers', muscleGroup: 'Triceps', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'overhead-dumbbell-extension', name: 'Overhead Dumbbell Tricep Extension', muscleGroup: 'Triceps', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'tricep-rope-pushdown', name: 'Cable Rope Pushdown', muscleGroup: 'Triceps', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'overhead-cable-extension', name: 'Overhead Cable Tricep Extension', muscleGroup: 'Triceps', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'tricep-dips', name: 'Parallel Bar Dips', muscleGroup: 'Triceps', equipment: 'Bodyweight', trackingType: 'reps_only' },
+
+  // Quads (7)
+  { id: 'barbell-back-squat', name: 'Barbell Back Squat', muscleGroup: 'Quads', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'barbell-front-squat', name: 'Barbell Front Squat', muscleGroup: 'Quads', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'bulgarian-split-squat', name: 'Bulgarian Split Squat', muscleGroup: 'Quads', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-walking-lunge', name: 'Dumbbell Walking Lunge', muscleGroup: 'Quads', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'goblet-squat', name: 'Dumbbell Goblet Squat', muscleGroup: 'Quads', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'leg-press', name: '45° Leg Press', muscleGroup: 'Quads', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'hack-squat', name: 'Hack Squat Machine', muscleGroup: 'Quads', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'leg-extension', name: 'Leg Extension Machine', muscleGroup: 'Quads', equipment: 'Machine', trackingType: 'weight_reps' },
+
+  // Hamstrings (6)
+  { id: 'romanian-deadlift', name: 'Romanian Deadlift (RDL)', muscleGroup: 'Hamstrings', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'sumo-deadlift', name: 'Sumo Deadlift', muscleGroup: 'Hamstrings', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'dumbbell-rdl', name: 'Dumbbell Romanian Deadlift', muscleGroup: 'Hamstrings', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'hip-thrust', name: 'Barbell Hip Thrust', muscleGroup: 'Hamstrings', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'lying-leg-curl', name: 'Lying Leg Curl Machine', muscleGroup: 'Hamstrings', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'seated-leg-curl', name: 'Seated Leg Curl Machine', muscleGroup: 'Hamstrings', equipment: 'Machine', trackingType: 'weight_reps' },
+
+  // Calves (4)
+  { id: 'standing-calf-raise', name: 'Standing Calf Raise Machine', muscleGroup: 'Calves', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'seated-calf-raise', name: 'Seated Calf Raise Machine', muscleGroup: 'Calves', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'leg-press-calf-raise', name: 'Leg Press Calf Raise', muscleGroup: 'Calves', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'single-leg-calf-raise', name: 'Single-Leg Dumbbell Calf Raise', muscleGroup: 'Calves', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+
+  // Core (6)
+  { id: 'hanging-leg-raise', name: 'Hanging Leg Raise', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'reps_only' },
+  { id: 'cable-crunch', name: 'Kneeling Cable Crunch', muscleGroup: 'Core', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'ab-wheel-rollout', name: 'Ab Wheel Rollout', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'reps_only' },
+  { id: 'plank', name: 'Plank Hold', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'duration_distance' },
+  { id: 'russian-twist', name: 'Weighted Russian Twist', muscleGroup: 'Core', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'decline-sit-up', name: 'Decline Sit-Up', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'reps_only' },
+
+  // Cardio (5)
+  { id: 'treadmill-run', name: 'Treadmill Run', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },
+  { id: 'stationary-bike', name: 'Stationary Bike', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },
+  { id: 'rowing-machine', name: 'Rowing Ergometer', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },
+  { id: 'stair-climber', name: 'Stair Climber', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },
+  { id: 'jump-rope', name: 'Jump Rope', muscleGroup: 'Cardio', equipment: 'Bodyweight', trackingType: 'duration_distance' },
+];
