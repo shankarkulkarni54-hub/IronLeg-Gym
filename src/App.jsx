@@ -131,6 +131,7 @@ export default function App() {
       setSyncError(
         formatSupabaseError(err) || 'Failed to sync with Supabase.'
       );
+      setShowSyncError(true);
       return;
     }
 
@@ -141,20 +142,47 @@ export default function App() {
       setLogsByDate((prev) => {
         const next = { ...prev };
         for (const row of remote.logs) {
-          const d = row.date;
+          const d = row.workout_date || row.date;
           if (!d) continue;
           const list = next[d] ? [...next[d]] : [];
           if (!list.some((item) => item.id === row.id)) {
+            const matchedEx = DEFAULT_EXERCISES.find(
+              (ex) =>
+                ex.name.toLowerCase() ===
+                (row.exercise_name || '').toLowerCase()
+            );
+            const fallbackSets = Array.from(
+              { length: Math.max(1, Number(row.sets) || 1) },
+              (_, idx) => ({
+                id: `${row.id}-s-${idx}`,
+                type: 'N',
+                weight: Number(row.weight_kg) || 0,
+                reps: Number(row.reps) || 1,
+                distance: 0,
+                completed: true,
+              })
+            );
+            const parsedSets = Array.isArray(row.set_details)
+              ? row.set_details
+              : Array.isArray(row.sets)
+                ? row.sets
+                : fallbackSets;
+
             list.push({
               id: row.id,
-              date: row.date,
-              exerciseId: row.exercise_id,
+              date: d,
+              exerciseId:
+                matchedEx?.id ||
+                (row.exercise_name || 'exercise')
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, '-'),
               exerciseName: row.exercise_name,
               muscleGroup: row.muscle_group,
-              equipment: row.equipment,
-              trackingType: row.tracking_type || 'weight_reps',
-              sets: Array.isArray(row.sets) ? row.sets : [],
-              updatedAt: row.updated_at,
+              equipment: row.equipment || matchedEx?.equipment || 'Barbell',
+              trackingType: matchedEx?.trackingType || 'weight_reps',
+              sets: parsedSets,
+              notes: row.notes || undefined,
+              updatedAt: row.created_at,
             });
             next[d] = list;
           }
@@ -171,7 +199,7 @@ export default function App() {
           if (!existingIds.has(t.id)) {
             merged.push({
               id: t.id,
-              name: t.name,
+              name: t.template_name || t.name,
               exercises: Array.isArray(t.exercises) ? t.exercises : [],
               createdAt: t.created_at,
             });
@@ -189,9 +217,9 @@ export default function App() {
           if (!existingIds.has(c.id)) {
             merged.push({
               id: c.id,
-              name: c.name,
+              name: c.exercise_name || c.name,
               muscleGroup: c.muscle_group,
-              equipment: c.equipment,
+              equipment: c.equipment || 'Barbell',
               trackingType: c.tracking_type || 'weight_reps',
               isCustom: true,
               createdAt: c.created_at,
@@ -222,9 +250,11 @@ export default function App() {
       if (res.ok) {
         setSyncState('synced');
         setSyncError('');
+        setShowSyncError(false);
       } else if (!res.offline) {
         setSyncState('error');
         setSyncError(formatSupabaseError(res.error));
+        setShowSyncError(true);
       }
     }, 800);
 

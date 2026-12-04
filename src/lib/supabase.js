@@ -5,14 +5,38 @@ const FALLBACK_SUPABASE_ANON_KEY =
   'sb_publishable_E4HtXtbS0BsOW7LcGt6VRg_ilDgRC2r';
 
 const supabaseUrl =
-  import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL;
+  import.meta.env?.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL;
 const supabaseAnonKey =
-  import.meta.env.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY;
+  import.meta.env?.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY;
 
 export const supabase =
   supabaseUrl && supabaseAnonKey
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function toValidUuid(id) {
+  if (typeof id === 'string') {
+    if (UUID_REGEX.test(id)) return id;
+    if (id.startsWith('custom-') && UUID_REGEX.test(id.slice(7))) {
+      return id.slice(7);
+    }
+  }
+  // Deterministic UUID-shaped fallback from string so repeated upserts stay idempotent
+  const str = String(id || Math.random());
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  const hex = (n) => (n >>> 0).toString(16).padStart(8, '0');
+  const raw = `${hex(h1)}${hex(h2)}${hex(h1 ^ h2)}${hex(h1 + h2)}`;
+  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-4${raw.slice(13, 16)}-a${raw.slice(17, 20)}-${raw.slice(20, 32)}`;
+}
 
 export function formatSupabaseError(err) {
   if (!err) return '';
@@ -82,24 +106,55 @@ export function saveLocalCustomExercises(exercises) {
   }
 }
 
+function mapEntryToWorkoutLogRow(entry) {
+  const setsArr = Array.isArray(entry.sets) ? entry.sets : [];
+  const firstSet = setsArr[0] || {};
+  const maxWeight = setsArr.reduce(
+    (m, s) => Math.max(m, Number(s.weight) || 0),
+    0
+  );
+  return {
+    id: toValidUuid(entry.id),
+    workout_date: entry.date,
+    exercise_name: entry.exerciseName,
+    muscle_group: entry.muscleGroup || 'Chest',
+    equipment: entry.equipment || null,
+    weight_kg: Number(maxWeight || firstSet.weight || 0),
+    sets: Math.max(1, setsArr.length || 1),
+    reps: Math.max(1, Math.round(Number(firstSet.reps) || 1)),
+    set_details: setsArr,
+    notes: entry.notes || null,
+    created_at: entry.updatedAt || new Date().toISOString(),
+  };
+}
+
+function mapTemplateToRow(template) {
+  return {
+    id: toValidUuid(template.id),
+    template_name: template.name,
+    exercises: Array.isArray(template.exercises) ? template.exercises : [],
+    created_at: template.createdAt || new Date().toISOString(),
+  };
+}
+
+function mapCustomExerciseToRow(exercise) {
+  return {
+    id: toValidUuid(exercise.id),
+    exercise_name: exercise.name,
+    muscle_group: exercise.muscleGroup || 'Chest',
+    equipment: exercise.equipment || null,
+    tracking_type: exercise.trackingType || 'weight_reps',
+    created_at: exercise.createdAt || new Date().toISOString(),
+  };
+}
+
 // Background Supabase sync helpers (non-blocking, offline-first)
 export async function syncWorkoutEntryToSupabase(entry) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
   try {
-    const payload = {
-      id: entry.id,
-      date: entry.date,
-      exercise_id: entry.exerciseId,
-      exercise_name: entry.exerciseName,
-      muscle_group: entry.muscleGroup,
-      equipment: entry.equipment,
-      tracking_type: entry.trackingType,
-      sets: entry.sets,
-      updated_at: entry.updatedAt || new Date().toISOString(),
-    };
     const { error } = await supabase
       .from('workout_logs')
-      .upsert(payload, { onConflict: 'id' });
+      .upsert(mapEntryToWorkoutLogRow(entry), { onConflict: 'id' });
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -113,7 +168,7 @@ export async function deleteWorkoutEntryFromSupabase(entryId) {
     const { error } = await supabase
       .from('workout_logs')
       .delete()
-      .eq('id', entryId);
+      .eq('id', toValidUuid(entryId));
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -124,15 +179,9 @@ export async function deleteWorkoutEntryFromSupabase(entryId) {
 export async function syncTemplateToSupabase(template) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
   try {
-    const payload = {
-      id: template.id,
-      name: template.name,
-      exercises: template.exercises,
-      created_at: template.createdAt || new Date().toISOString(),
-    };
     const { error } = await supabase
       .from('workout_templates')
-      .upsert(payload, { onConflict: 'id' });
+      .upsert(mapTemplateToRow(template), { onConflict: 'id' });
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -146,7 +195,7 @@ export async function deleteTemplateFromSupabase(templateId) {
     const { error } = await supabase
       .from('workout_templates')
       .delete()
-      .eq('id', templateId);
+      .eq('id', toValidUuid(templateId));
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -157,17 +206,9 @@ export async function deleteTemplateFromSupabase(templateId) {
 export async function syncCustomExerciseToSupabase(exercise) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
   try {
-    const payload = {
-      id: exercise.id,
-      name: exercise.name,
-      muscle_group: exercise.muscleGroup,
-      equipment: exercise.equipment,
-      tracking_type: exercise.trackingType,
-      created_at: exercise.createdAt || new Date().toISOString(),
-    };
     const { error } = await supabase
       .from('custom_exercises')
-      .upsert(payload, { onConflict: 'id' });
+      .upsert(mapCustomExerciseToRow(exercise), { onConflict: 'id' });
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -189,35 +230,12 @@ export async function pushAllLocalToSupabase({
     for (const entries of Object.values(logsByDate)) {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
-        logRows.push({
-          id: entry.id,
-          date: entry.date,
-          exercise_id: entry.exerciseId,
-          exercise_name: entry.exerciseName,
-          muscle_group: entry.muscleGroup,
-          equipment: entry.equipment,
-          tracking_type: entry.trackingType || 'weight_reps',
-          sets: Array.isArray(entry.sets) ? entry.sets : [],
-          updated_at: entry.updatedAt || new Date().toISOString(),
-        });
+        logRows.push(mapEntryToWorkoutLogRow(entry));
       }
     }
 
-    const templateRows = templates.map((t) => ({
-      id: t.id,
-      name: t.name,
-      exercises: Array.isArray(t.exercises) ? t.exercises : [],
-      created_at: t.createdAt || new Date().toISOString(),
-    }));
-
-    const customRows = customExercises.map((ex) => ({
-      id: ex.id,
-      name: ex.name,
-      muscle_group: ex.muscleGroup,
-      equipment: ex.equipment,
-      tracking_type: ex.trackingType || 'weight_reps',
-      created_at: ex.createdAt || new Date().toISOString(),
-    }));
+    const templateRows = templates.map(mapTemplateToRow);
+    const customRows = customExercises.map(mapCustomExerciseToRow);
 
     const ops = [];
     if (logRows.length > 0) {

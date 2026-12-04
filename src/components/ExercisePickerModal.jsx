@@ -38,7 +38,7 @@ export default function ExercisePickerModal({
     const trimmed = customName.trim();
     if (!trimmed) return;
     const newEx = {
-      id: `custom-${generateId()}`,
+      id: generateId(),
       name: trimmed,
       muscleGroup: customMuscle,
       equipment: customEquipment,
