@@ -55,10 +55,29 @@ const STORAGE_KEYS = {
   CUSTOM_EXERCISES: 'ironleg_custom_exercises_v1',
 };
 
+function freshUuid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return toValidUuid(`${Date.now()}-${Math.random()}`);
+}
+
 export function loadLocalLogs() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.LOGS);
-    return raw ? JSON.parse(raw) : {};
+    const parsed = raw ? JSON.parse(raw) : {};
+    const seenIds = new Set();
+    for (const entries of Object.values(parsed)) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (!entry || typeof entry !== 'object') continue;
+        if (!entry.id || seenIds.has(entry.id)) {
+          entry.id = freshUuid();
+        }
+        seenIds.add(entry.id);
+      }
+    }
+    return parsed;
   } catch {
     return {};
   }
@@ -216,6 +235,16 @@ export async function syncCustomExerciseToSupabase(exercise) {
   }
 }
 
+function dedupeById(rows) {
+  const map = new Map();
+  for (const row of rows) {
+    if (row && row.id) {
+      map.set(row.id, row);
+    }
+  }
+  return Array.from(map.values());
+}
+
 export async function pushAllLocalToSupabase({
   logsByDate = {},
   templates = [],
@@ -226,16 +255,19 @@ export async function pushAllLocalToSupabase({
   }
 
   try {
-    const logRows = [];
-    for (const entries of Object.values(logsByDate)) {
+    const rawLogRows = [];
+    for (const [dateKey, entries] of Object.entries(logsByDate)) {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
-        logRows.push(mapEntryToWorkoutLogRow(entry));
+        rawLogRows.push(
+          mapEntryToWorkoutLogRow({ ...entry, date: entry.date || dateKey })
+        );
       }
     }
 
-    const templateRows = templates.map(mapTemplateToRow);
-    const customRows = customExercises.map(mapCustomExerciseToRow);
+    const logRows = dedupeById(rawLogRows);
+    const templateRows = dedupeById(templates.map(mapTemplateToRow));
+    const customRows = dedupeById(customExercises.map(mapCustomExerciseToRow));
 
     const ops = [];
     if (logRows.length > 0) {
