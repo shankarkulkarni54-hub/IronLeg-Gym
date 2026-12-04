@@ -1,12 +1,29 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const FALLBACK_SUPABASE_URL = 'https://wavjhdxsmptpurgogzhf.supabase.co';
+const FALLBACK_SUPABASE_ANON_KEY =
+  'sb_publishable_E4HtXtbS0BsOW7LcGt6VRg_ilDgRC2r';
+
+const supabaseUrl =
+  import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL;
+const supabaseAnonKey =
+  import.meta.env.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY;
 
 export const supabase =
   supabaseUrl && supabaseAnonKey
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
+
+export function formatSupabaseError(err) {
+  if (!err) return '';
+  if (typeof err === 'string') return err;
+  const parts = [];
+  if (err.code) parts.push(`[${err.code}]`);
+  if (err.message) parts.push(err.message);
+  if (err.details) parts.push(err.details);
+  if (err.hint) parts.push(`Hint: ${err.hint}`);
+  return parts.length > 0 ? parts.join(' — ') : 'Unknown Supabase error';
+}
 
 const STORAGE_KEYS = {
   LOGS: 'ironleg_workout_logs_v1',

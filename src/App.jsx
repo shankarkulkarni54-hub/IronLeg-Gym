@@ -28,6 +28,7 @@ import {
   syncCustomExerciseToSupabase,
   pushAllLocalToSupabase,
   pullFromSupabase,
+  formatSupabaseError,
   supabase,
 } from './lib/supabase';
 import {
@@ -97,6 +98,8 @@ export default function App() {
   // Pull-to-refresh state
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  const [showSyncError, setShowSyncError] = useState(false);
   const touchStartYRef = useRef(null);
   const latestDataRef = useRef({ logsByDate, templates, customExercises });
   const hasMountedRef = useRef(false);
@@ -108,6 +111,9 @@ export default function App() {
   const refreshFromSupabase = useCallback(async () => {
     if (!supabase || !navigator.onLine) {
       setSyncState(navigator.onLine ? 'local' : 'offline');
+      if (!supabase) {
+        setSyncError('Supabase client is not initialized (missing URL or anon key).');
+      }
       return;
     }
     setSyncState('syncing');
@@ -115,10 +121,21 @@ export default function App() {
     const pushRes = await pushAllLocalToSupabase(latestDataRef.current);
     const remote = await pullFromSupabase();
 
-    if (!remote || remote.error || (pushRes && !pushRes.ok && !pushRes.offline)) {
+    const err =
+      (pushRes && !pushRes.ok && !pushRes.offline ? pushRes.error : null) ||
+      remote?.error ||
+      null;
+
+    if (!remote || err) {
       setSyncState('error');
+      setSyncError(
+        formatSupabaseError(err) || 'Failed to sync with Supabase.'
+      );
       return;
     }
+
+    setSyncError('');
+    setShowSyncError(false);
 
     if (remote.logs && remote.logs.length > 0) {
       setLogsByDate((prev) => {
@@ -204,8 +221,10 @@ export default function App() {
       });
       if (res.ok) {
         setSyncState('synced');
+        setSyncError('');
       } else if (!res.offline) {
         setSyncState('error');
+        setSyncError(formatSupabaseError(res.error));
       }
     }, 800);
 
@@ -469,13 +488,34 @@ export default function App() {
               <h1 className="text-base font-extrabold tracking-tight text-white leading-none">
                 IRONLEG
               </h1>
-              <div className="flex items-center gap-1.5 mt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (syncState === 'error' && syncError) {
+                    setShowSyncError((s) => !s);
+                  }
+                }}
+                title={syncState === 'error' ? syncError : undefined}
+                className={`flex items-center gap-1.5 mt-0.5 text-left ${
+                  syncState === 'error' ? 'cursor-pointer' : 'cursor-default'
+                }`}
+              >
                 {syncState === 'offline' ? (
                   <CloudOff className="w-3 h-3 text-slate-500" />
                 ) : (
-                  <Cloud className="w-3 h-3 text-emerald-400" />
+                  <Cloud
+                    className={`w-3 h-3 ${
+                      syncState === 'error' ? 'text-rose-400' : 'text-emerald-400'
+                    }`}
+                  />
                 )}
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <span
+                  className={`text-[10px] font-semibold uppercase tracking-wider ${
+                    syncState === 'error'
+                      ? 'text-rose-400 underline decoration-dotted'
+                      : 'text-slate-400'
+                  }`}
+                >
                   {syncState === 'offline'
                     ? 'Offline Mode'
                     : syncState === 'syncing'
@@ -486,7 +526,7 @@ export default function App() {
                           ? 'Local Only'
                           : 'Synced'}
                 </span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -551,6 +591,18 @@ export default function App() {
             </button>
           </div>
         </div>
+        {syncState === 'error' && showSyncError && syncError && (
+          <div className="max-w-2xl mx-auto mt-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
+            <span className="break-all">{syncError}</span>
+            <button
+              type="button"
+              onClick={() => setShowSyncError(false)}
+              className="text-[11px] font-bold text-rose-200 shrink-0 px-2 py-0.5 rounded bg-rose-500/20"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
