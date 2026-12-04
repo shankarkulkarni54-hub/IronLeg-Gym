@@ -25,6 +25,20 @@ export const TRACKING_TYPES = [
   { id: 'duration_distance', label: 'Duration / Distance', short: 'min / km' },
 ];
 
+export function inferEquipmentFromName(name = '', current = '') {
+  const n = String(name).toLowerCase();
+  if (/\b(dumbbell|dumbell|db)\b/.test(n)) return 'Dumbbell';
+  if (/\b(cable|pulldown|pushdown|face pull|crossover)\b/.test(n)) return 'Cable';
+  if (/\b(machine|pec deck|leg press|hack squat|leg extension|leg curl|smith)\b/.test(n)) {
+    return 'Machine';
+  }
+  if (/\b(bodyweight|push-up|pushup|pull-up|pullup|chin-up|chinup|plank|dip|rollout|sit-up)\b/.test(n)) {
+    return 'Bodyweight';
+  }
+  if (/\b(barbell|ez-bar|ez bar|pendlay)\b/.test(n)) return 'Barbell';
+  return current || 'Barbell';
+}
+
 export const DEFAULT_EXERCISES = [
   // Chest (8)
   { id: 'barbell-bench-press', name: 'Barbell Bench Press', muscleGroup: 'Chest', equipment: 'Barbell', trackingType: 'weight_reps' },
@@ -44,6 +58,7 @@ export const DEFAULT_EXERCISES = [
   { id: 'pendlay-row', name: 'Pendlay Row', muscleGroup: 'Back', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 't-bar-row', name: 'T-Bar Row', muscleGroup: 'Back', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 'one-arm-dumbbell-row', name: 'One-Arm Dumbbell Row', muscleGroup: 'Back', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'chest-supported-dumbbell-row', name: 'Chest-Supported Dumbbell Row', muscleGroup: 'Back', equipment: 'Dumbbell', trackingType: 'weight_reps' },
   { id: 'lat-pulldown', name: 'Lat Pulldown', muscleGroup: 'Back', equipment: 'Cable', trackingType: 'weight_reps' },
   { id: 'seated-cable-row', name: 'Seated Cable Row', muscleGroup: 'Back', equipment: 'Cable', trackingType: 'weight_reps' },
   { id: 'straight-arm-pulldown', name: 'Straight-Arm Cable Pulldown', muscleGroup: 'Back', equipment: 'Cable', trackingType: 'weight_reps' },

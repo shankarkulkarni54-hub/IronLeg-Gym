@@ -112,6 +112,57 @@ export function findPreviousExerciseSession(logsByDate, beforeDateStr, exerciseI
   return null;
 }
 
+export function estimateDailyCalories(entries = [], bodyWeightKg = 75) {
+  if (!Array.isArray(entries) || entries.length === 0) return 0;
+  const weightFactor = Math.max(0.6, Math.min(1.6, bodyWeightKg / 75));
+  let totalKcal = 0;
+
+  for (const entry of entries) {
+    const sets = Array.isArray(entry.sets) ? entry.sets : [];
+    if (entry.trackingType === 'duration_distance') {
+      const totalMins = sets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0);
+      totalKcal += totalMins * 8 * weightFactor;
+    } else if (entry.trackingType === 'reps_only') {
+      const totalReps = sets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0);
+      totalKcal += sets.length * 4.5 * weightFactor + totalReps * 0.25;
+    } else {
+      const vol = calcEntryVolume(entry);
+      totalKcal += sets.length * 5.5 * weightFactor + vol * 0.012;
+    }
+  }
+
+  return Math.round(totalKcal);
+}
+
+export function getBackSubPartsHit(entries = []) {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  const hit = new Set();
+
+  for (const entry of entries) {
+    const name = (entry.exerciseName || '').toLowerCase();
+    const muscle = (entry.muscleGroup || '').toLowerCase();
+
+    if (/lat|pulldown|pull-up|pullup|chin-up|chinup|straight-arm/.test(name)) {
+      hit.add('Lats');
+    }
+    if (
+      /row|t-bar|pendlay|shrug|trap|rhomboid/.test(name) ||
+      (muscle === 'back' && !/deadlift|lat|pulldown|pull-up|chin-up/.test(name))
+    ) {
+      hit.add('Upper / Mid Back');
+    }
+    if (/face pull|reverse pec|rear delt|reverse fly/.test(name)) {
+      hit.add('Rear Delts');
+    }
+    if (/deadlift|rdl|hyperextension|back extension|good morning|erector/.test(name)) {
+      hit.add('Lower Back / Erectors');
+    }
+  }
+
+  const order = ['Lats', 'Upper / Mid Back', 'Rear Delts', 'Lower Back / Erectors'];
+  return order.filter((part) => hit.has(part));
+}
+
 export function exportWorkoutsToCSV(logsByDate) {
   const headers = [
     'Date',

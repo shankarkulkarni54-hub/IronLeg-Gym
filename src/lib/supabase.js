@@ -66,13 +66,46 @@ function freshUuid() {
   return toValidUuid(`${Date.now()}-${Math.random()}`);
 }
 
+export function dedupeDayEntries(entries = []) {
+  const byName = new Map();
+  const duplicateIds = [];
+
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const key = (entry.exerciseName || entry.exerciseId || entry.id || '')
+      .trim()
+      .toLowerCase();
+    if (!key) continue;
+
+    const existing = byName.get(key);
+    if (!existing) {
+      byName.set(key, entry);
+      continue;
+    }
+
+    const existingSets = Array.isArray(existing.sets) ? existing.sets.length : 0;
+    const nextSets = Array.isArray(entry.sets) ? entry.sets.length : 0;
+    const existingTime = Date.parse(existing.updatedAt || 0) || 0;
+    const nextTime = Date.parse(entry.updatedAt || 0) || 0;
+
+    if (nextSets > existingSets || (nextSets === existingSets && nextTime > existingTime)) {
+      if (existing.id && existing.id !== entry.id) duplicateIds.push(existing.id);
+      byName.set(key, entry);
+    } else {
+      if (entry.id && entry.id !== existing.id) duplicateIds.push(entry.id);
+    }
+  }
+
+  return { deduped: Array.from(byName.values()), duplicateIds };
+}
+
 export function loadLocalLogs() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.LOGS);
     const parsed = raw ? JSON.parse(raw) : {};
     const seenIds = new Set();
     let mutated = false;
-    for (const entries of Object.values(parsed)) {
+    for (const [dateKey, entries] of Object.entries(parsed)) {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
         if (!entry || typeof entry !== 'object') continue;
@@ -81,6 +114,11 @@ export function loadLocalLogs() {
           mutated = true;
         }
         seenIds.add(entry.id);
+      }
+      const { deduped, duplicateIds } = dedupeDayEntries(entries);
+      if (duplicateIds.length > 0 || deduped.length !== entries.length) {
+        parsed[dateKey] = deduped;
+        mutated = true;
       }
     }
     if (mutated) saveLocalLogs(parsed);
