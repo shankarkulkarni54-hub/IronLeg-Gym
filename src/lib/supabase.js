@@ -17,25 +17,29 @@ export const supabase =
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function toValidUuid(id) {
+export function toValidUuid(id, context = '') {
   if (typeof id === 'string') {
     if (UUID_REGEX.test(id)) return id;
     if (id.startsWith('custom-') && UUID_REGEX.test(id.slice(7))) {
       return id.slice(7);
     }
   }
-  // Deterministic UUID-shaped fallback from string so repeated upserts stay idempotent
-  const str = String(id || Math.random());
+  // 128-bit deterministic UUIDv5-style hash over the full original string + context
+  const str = `${String(id || '')}|${String(context || '')}` || String(Math.random());
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
+  let h3 = 0x9e3779b9;
+  let h4 = 0x85ebca6b;
   for (let i = 0; i < str.length; i++) {
     const ch = str.charCodeAt(i);
     h1 = Math.imul(h1 ^ ch, 2654435761);
     h2 = Math.imul(h2 ^ ch, 1597334677);
+    h3 = Math.imul(h3 ^ (ch + i), 2246822519);
+    h4 = Math.imul(h4 ^ (ch * (i + 1)), 3266489917);
   }
   const hex = (n) => (n >>> 0).toString(16).padStart(8, '0');
-  const raw = `${hex(h1)}${hex(h2)}${hex(h1 ^ h2)}${hex(h1 + h2)}`;
-  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-4${raw.slice(13, 16)}-a${raw.slice(17, 20)}-${raw.slice(20, 32)}`;
+  const raw = `${hex(h1)}${hex(h2)}${hex(h3)}${hex(h4)}`;
+  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-5${raw.slice(13, 16)}-8${raw.slice(17, 20)}-${raw.slice(20, 32)}`;
 }
 
 export function formatSupabaseError(err) {
@@ -67,16 +71,19 @@ export function loadLocalLogs() {
     const raw = localStorage.getItem(STORAGE_KEYS.LOGS);
     const parsed = raw ? JSON.parse(raw) : {};
     const seenIds = new Set();
+    let mutated = false;
     for (const entries of Object.values(parsed)) {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
         if (!entry || typeof entry !== 'object') continue;
         if (!entry.id || seenIds.has(entry.id)) {
           entry.id = freshUuid();
+          mutated = true;
         }
         seenIds.add(entry.id);
       }
     }
+    if (mutated) saveLocalLogs(parsed);
     return parsed;
   } catch {
     return {};
@@ -94,7 +101,19 @@ export function saveLocalLogs(logsByDate) {
 export function loadLocalTemplates() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.TEMPLATES);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    const seenIds = new Set();
+    let mutated = false;
+    for (const t of parsed) {
+      if (!t || typeof t !== 'object') continue;
+      if (!t.id || seenIds.has(t.id)) {
+        t.id = freshUuid();
+        mutated = true;
+      }
+      seenIds.add(t.id);
+    }
+    if (mutated) saveLocalTemplates(parsed);
+    return parsed;
   } catch {
     return [];
   }
@@ -111,7 +130,19 @@ export function saveLocalTemplates(templates) {
 export function loadLocalCustomExercises() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    const seenIds = new Set();
+    let mutated = false;
+    for (const ex of parsed) {
+      if (!ex || typeof ex !== 'object') continue;
+      if (!ex.id || seenIds.has(ex.id)) {
+        ex.id = freshUuid();
+        mutated = true;
+      }
+      seenIds.add(ex.id);
+    }
+    if (mutated) saveLocalCustomExercises(parsed);
+    return parsed;
   } catch {
     return [];
   }
@@ -235,14 +266,27 @@ export async function syncCustomExerciseToSupabase(exercise) {
   }
 }
 
-function dedupeById(rows) {
+function dedupeByKey(rows, keyFn) {
   const map = new Map();
   for (const row of rows) {
-    if (row && row.id) {
-      map.set(row.id, row);
-    }
+    if (!row) continue;
+    const key = keyFn(row);
+    if (key) map.set(key, row);
   }
   return Array.from(map.values());
+}
+
+async function safeUpsertBatch(table, rows) {
+  if (rows.length === 0) return { error: null };
+  const res = await supabase.from(table).upsert(rows, { onConflict: 'id' });
+  if (res.error && res.error.code === '21000') {
+    for (const row of rows) {
+      const single = await supabase.from(table).upsert(row, { onConflict: 'id' });
+      if (single.error) return single;
+    }
+    return { error: null };
+  }
+  return res;
 }
 
 export async function pushAllLocalToSupabase({
@@ -258,39 +302,33 @@ export async function pushAllLocalToSupabase({
     const rawLogRows = [];
     for (const [dateKey, entries] of Object.entries(logsByDate)) {
       if (!Array.isArray(entries)) continue;
-      for (const entry of entries) {
+      entries.forEach((entry, idx) => {
+        if (!entry) return;
         rawLogRows.push(
-          mapEntryToWorkoutLogRow({ ...entry, date: entry.date || dateKey })
+          mapEntryToWorkoutLogRow({
+            ...entry,
+            id: entry.id || toValidUuid(entry.exerciseName, `${dateKey}-${idx}`),
+            date: entry.date || dateKey,
+          })
         );
-      }
+      });
     }
 
-    const logRows = dedupeById(rawLogRows);
-    const templateRows = dedupeById(templates.map(mapTemplateToRow));
-    const customRows = dedupeById(customExercises.map(mapCustomExerciseToRow));
+    const logRows = dedupeByKey(rawLogRows, (r) => r.id);
+    const templateRows = dedupeByKey(
+      dedupeByKey(templates.map(mapTemplateToRow), (r) => r.id),
+      (r) => (r.template_name || '').toLowerCase() || r.id
+    );
+    const customRows = dedupeByKey(
+      dedupeByKey(customExercises.map(mapCustomExerciseToRow), (r) => r.id),
+      (r) => (r.exercise_name || '').toLowerCase() || r.id
+    );
 
-    const ops = [];
-    if (logRows.length > 0) {
-      ops.push(
-        supabase.from('workout_logs').upsert(logRows, { onConflict: 'id' })
-      );
-    }
-    if (templateRows.length > 0) {
-      ops.push(
-        supabase
-          .from('workout_templates')
-          .upsert(templateRows, { onConflict: 'id' })
-      );
-    }
-    if (customRows.length > 0) {
-      ops.push(
-        supabase
-          .from('custom_exercises')
-          .upsert(customRows, { onConflict: 'id' })
-      );
-    }
-
-    const results = await Promise.all(ops);
+    const results = await Promise.all([
+      safeUpsertBatch('workout_logs', logRows),
+      safeUpsertBatch('workout_templates', templateRows),
+      safeUpsertBatch('custom_exercises', customRows),
+    ]);
     const firstErr = results.find((r) => r.error)?.error || null;
 
     if (firstErr) {

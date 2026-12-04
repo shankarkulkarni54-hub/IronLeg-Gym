@@ -8,6 +8,9 @@ if ('serviceWorker' in navigator) {
     const swUrl = `${import.meta.env.BASE_URL}sw.js`;
     navigator.serviceWorker
       .register(swUrl, { scope: import.meta.env.BASE_URL })
+      .then((reg) => {
+        reg.update().catch(() => {});
+      })
       .catch(() => {});
   });
 }

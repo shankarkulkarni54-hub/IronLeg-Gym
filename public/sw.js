@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ironleg-gym-v2';
+const CACHE_NAME = 'ironleg-gym-v3';
 const BASE_PATH = '/IronLeg-Gym/';
 const APP_SHELL = [
   BASE_PATH,
