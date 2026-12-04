@@ -10,6 +10,7 @@ import {
   Timer,
   Cloud,
   CloudOff,
+  CloudUpload,
   RefreshCw,
 } from 'lucide-react';
 import { DEFAULT_EXERCISES } from './data/exercises';
@@ -25,6 +26,7 @@ import {
   syncTemplateToSupabase,
   deleteTemplateFromSupabase,
   syncCustomExerciseToSupabase,
+  pushAllLocalToSupabase,
   pullFromSupabase,
   supabase,
 } from './lib/supabase';
@@ -96,6 +98,12 @@ export default function App() {
   const [pullDistance, setPullDistance] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const touchStartYRef = useRef(null);
+  const latestDataRef = useRef({ logsByDate, templates, customExercises });
+  const hasMountedRef = useRef(false);
+
+  useEffect(() => {
+    latestDataRef.current = { logsByDate, templates, customExercises };
+  }, [logsByDate, templates, customExercises]);
 
   const refreshFromSupabase = useCallback(async () => {
     if (!supabase || !navigator.onLine) {
@@ -103,9 +111,12 @@ export default function App() {
       return;
     }
     setSyncState('syncing');
+
+    const pushRes = await pushAllLocalToSupabase(latestDataRef.current);
     const remote = await pullFromSupabase();
-    if (!remote) {
-      setSyncState(navigator.onLine ? 'local' : 'offline');
+
+    if (!remote || remote.error || (pushRes && !pushRes.ok && !pushRes.offline)) {
+      setSyncState('error');
       return;
     }
 
@@ -176,6 +187,30 @@ export default function App() {
 
     setSyncState('synced');
   }, []);
+
+  // Auto-push any localStorage changes to Supabase (debounced)
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    if (!supabase || !navigator.onLine) return;
+
+    const timer = setTimeout(async () => {
+      const res = await pushAllLocalToSupabase({
+        logsByDate,
+        templates,
+        customExercises,
+      });
+      if (res.ok) {
+        setSyncState('synced');
+      } else if (!res.offline) {
+        setSyncState('error');
+      }
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [logsByDate, templates, customExercises]);
 
   // Network listeners + initial Supabase pull + SW controllerchange reload
   useEffect(() => {
@@ -445,7 +480,11 @@ export default function App() {
                     ? 'Offline Mode'
                     : syncState === 'syncing'
                       ? 'Syncing...'
-                      : 'Synced'}
+                      : syncState === 'error'
+                        ? 'Sync Error'
+                        : syncState === 'local'
+                          ? 'Local Only'
+                          : 'Synced'}
                 </span>
               </div>
             </div>
@@ -453,6 +492,24 @@ export default function App() {
 
           {/* Quick Gym Tools */}
           <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={refreshFromSupabase}
+              disabled={syncState === 'syncing'}
+              className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold active:scale-95 transition-colors ${
+                syncState === 'error'
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                  : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+              } disabled:opacity-60`}
+              title="Push local data to Supabase and pull cloud data"
+            >
+              <CloudUpload
+                className={`w-3.5 h-3.5 ${syncState === 'syncing' ? 'animate-pulse' : ''}`}
+              />
+              <span className="text-[11px] whitespace-nowrap">
+                {syncState === 'syncing' ? 'Syncing...' : 'Sync to Cloud'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() => {

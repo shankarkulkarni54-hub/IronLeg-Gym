@@ -158,6 +158,91 @@ export async function syncCustomExerciseToSupabase(exercise) {
   }
 }
 
+export async function pushAllLocalToSupabase({
+  logsByDate = {},
+  templates = [],
+  customExercises = [],
+}) {
+  if (!supabase || !navigator.onLine) {
+    return { ok: false, offline: true };
+  }
+
+  try {
+    const logRows = [];
+    for (const entries of Object.values(logsByDate)) {
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        logRows.push({
+          id: entry.id,
+          date: entry.date,
+          exercise_id: entry.exerciseId,
+          exercise_name: entry.exerciseName,
+          muscle_group: entry.muscleGroup,
+          equipment: entry.equipment,
+          tracking_type: entry.trackingType || 'weight_reps',
+          sets: Array.isArray(entry.sets) ? entry.sets : [],
+          updated_at: entry.updatedAt || new Date().toISOString(),
+        });
+      }
+    }
+
+    const templateRows = templates.map((t) => ({
+      id: t.id,
+      name: t.name,
+      exercises: Array.isArray(t.exercises) ? t.exercises : [],
+      created_at: t.createdAt || new Date().toISOString(),
+    }));
+
+    const customRows = customExercises.map((ex) => ({
+      id: ex.id,
+      name: ex.name,
+      muscle_group: ex.muscleGroup,
+      equipment: ex.equipment,
+      tracking_type: ex.trackingType || 'weight_reps',
+      created_at: ex.createdAt || new Date().toISOString(),
+    }));
+
+    const ops = [];
+    if (logRows.length > 0) {
+      ops.push(
+        supabase.from('workout_logs').upsert(logRows, { onConflict: 'id' })
+      );
+    }
+    if (templateRows.length > 0) {
+      ops.push(
+        supabase
+          .from('workout_templates')
+          .upsert(templateRows, { onConflict: 'id' })
+      );
+    }
+    if (customRows.length > 0) {
+      ops.push(
+        supabase
+          .from('custom_exercises')
+          .upsert(customRows, { onConflict: 'id' })
+      );
+    }
+
+    const results = await Promise.all(ops);
+    const firstErr = results.find((r) => r.error)?.error || null;
+
+    if (firstErr) {
+      return { ok: false, error: firstErr };
+    }
+
+    return {
+      ok: true,
+      pushedCounts: {
+        logs: logRows.length,
+        templates: templateRows.length,
+        customExercises: customRows.length,
+      },
+    };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
+}
+
 export async function pullFromSupabase() {
   if (!supabase || !navigator.onLine) return null;
   try {
@@ -166,6 +251,9 @@ export async function pullFromSupabase() {
       supabase.from('workout_templates').select('*'),
       supabase.from('custom_exercises').select('*'),
     ]);
+
+    const firstError =
+      logsRes.error || templatesRes.error || customRes.error || null;
 
     return {
       logs: !logsRes.error && Array.isArray(logsRes.data) ? logsRes.data : null,
@@ -177,8 +265,9 @@ export async function pullFromSupabase() {
         !customRes.error && Array.isArray(customRes.data)
           ? customRes.data
           : null,
+      error: firstError,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    return { logs: null, templates: null, customExercises: null, error: err };
   }
 }
