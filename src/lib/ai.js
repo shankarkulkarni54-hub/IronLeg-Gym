@@ -2,8 +2,11 @@ import { supabase } from './supabase';
 import { addDays, parseDateKey, toDateKey } from '../utils/workoutMath';
 
 const GEMINI_KEY_STORAGE = 'ironleg_gemini_api_key_v1';
-const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_MODEL = 'gemini-3.8-flash';
+const MODEL_CHAIN = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash',
+];
 
 const TRACKED_MUSCLES = [
   'Chest',
@@ -116,8 +119,9 @@ export async function compressImageToBase64(file, maxWidth = 800, quality = 0.8)
 
 function buildGeminiBody(payload) {
   if (payload.action === 'coach') {
+    const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
     const prompt = `You are an expert strength-training coach for the IronLeg gym app.
-Analyze the user's muscle recovery readiness and recent workout history below, then recommend today's workout (5 to 6 exercises) targeting the freshest/most rested muscle groups.
+Analyze the user's muscle recovery readiness and recent workout history below, then recommend today's workout with EXACTLY ${exerciseCount} top exercises targeting the freshest/most rested muscle groups.
 Use progressive overload based on their last logged weights and reps. Prefer matching exercise names from their known exercise list when appropriate.
 
 Recovery readiness (last 14 days):
@@ -210,19 +214,37 @@ async function callGeminiDirect(apiKey, payload) {
     return { res, model };
   };
 
-  let { res, model } = await attempt(PRIMARY_MODEL);
-  if (res.status === 429 || !res.ok) {
-    ({ res, model } = await attempt(FALLBACK_MODEL));
+  let lastRes = null;
+  let lastModel = MODEL_CHAIN[0];
+
+  for (let i = 0; i < MODEL_CHAIN.length; i++) {
+    const model = MODEL_CHAIN[i];
+    const { res } = await attempt(model);
+    lastRes = res;
+    lastModel = model;
+
+    if (res.ok) {
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      return { ...parseJsonResponse(rawText), modelUsed: model };
+    }
+
+    // Brief backoff before trying the next fallback model on 429/503
+    if (i < MODEL_CHAIN.length - 1 && (res.status === 429 || res.status === 503)) {
+      await new Promise((r) => setTimeout(r, 500));
+    }
   }
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini error (${res.status}): ${errText}`);
+  let errMsg = `Gemini error (${lastRes?.status || 'network'})`;
+  try {
+    const errJson = await lastRes.json();
+    if (errJson?.error?.message) {
+      errMsg = `${errJson.error.message} (${lastRes.status})`;
+    }
+  } catch {
+    // ignore parse error
   }
-
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  return { ...parseJsonResponse(rawText), modelUsed: model };
+  throw new Error(errMsg);
 }
 
 export async function callIronLegAI(payload) {

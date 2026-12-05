@@ -5,8 +5,11 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const PRIMARY_MODEL = 'gemini-4-hydrogen';
-const FALLBACK_MODEL = 'gemini-3.8-flash';
+const MODEL_CHAIN = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash',
+];
 
 async function callGemini(apiKey: string, model: string, body: Record<string, unknown>) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -47,8 +50,9 @@ Deno.serve(async (req: Request) => {
     let geminiBody: Record<string, unknown>;
 
     if (action === 'coach') {
+      const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
       const prompt = `You are an expert strength-training coach for the IronLeg gym app.
-Analyze the user's muscle recovery readiness and recent workout history below, then recommend today's workout (5 to 6 exercises) targeting the freshest/most rested muscle groups.
+Analyze the user's muscle recovery readiness and recent workout history below, then recommend today's workout with EXACTLY ${exerciseCount} top exercises targeting the freshest/most rested muscle groups.
 Use progressive overload based on their last logged weights and reps. Prefer matching exercise names from their known exercise list when appropriate.
 
 Recovery readiness (last 14 days):
@@ -133,19 +137,23 @@ Return ONLY valid JSON with this exact schema:
       );
     }
 
-    let modelUsed = PRIMARY_MODEL;
-    let res = await callGemini(apiKey, PRIMARY_MODEL, geminiBody);
+    let modelUsed = MODEL_CHAIN[0];
+    let res: Response | null = null;
 
-    if (res.status === 429 || !res.ok) {
-      modelUsed = FALLBACK_MODEL;
-      res = await callGemini(apiKey, FALLBACK_MODEL, geminiBody);
+    for (let i = 0; i < MODEL_CHAIN.length; i++) {
+      modelUsed = MODEL_CHAIN[i];
+      res = await callGemini(apiKey, modelUsed, geminiBody);
+      if (res.ok) break;
+      if (i < MODEL_CHAIN.length - 1 && (res.status === 429 || res.status === 503)) {
+        await new Promise((r) => setTimeout(r, 500));
+      }
     }
 
-    if (!res.ok) {
-      const errText = await res.text();
+    if (!res || !res.ok) {
+      const errText = res ? await res.text() : 'No response';
       return new Response(
-        JSON.stringify({ error: `Gemini error (${res.status}): ${errText}` }),
-        { status: res.status, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
+        JSON.stringify({ error: `Gemini error (${res?.status || 500}): ${errText}` }),
+        { status: res?.status || 500, headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' } }
       );
     }
 

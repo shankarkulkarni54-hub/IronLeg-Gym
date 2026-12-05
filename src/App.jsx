@@ -10,6 +10,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Undo2,
+  Sparkles,
 } from 'lucide-react';
 import { DEFAULT_EXERCISES, inferEquipmentFromName } from './data/exercises';
 import {
@@ -321,14 +322,27 @@ export default function App() {
   const dayStats = useMemo(() => {
     let sets = 0;
     let volume = 0;
+    let cardioMinutes = 0;
+    let cardioDistance = 0;
     for (const e of currentDayEntries) {
       sets += e.sets?.length || 0;
       if (e.trackingType === 'weight_reps') {
         volume += calcEntryVolume(e);
+      } else if (e.trackingType === 'duration_distance') {
+        for (const s of e.sets || []) {
+          cardioMinutes += Number(s.reps) || 0;
+          cardioDistance += Number(s.distance) || 0;
+        }
       }
     }
     const estCalories = estimateDailyCalories(currentDayEntries);
-    return { sets, volume: Math.round(volume), estCalories };
+    return {
+      sets,
+      volume: Math.round(volume),
+      estCalories,
+      cardioMinutes: Math.round(cardioMinutes),
+      cardioDistance: Math.round(cardioDistance * 10) / 10,
+    };
   }, [currentDayEntries]);
 
   const backSubParts = useMemo(
@@ -505,6 +519,7 @@ export default function App() {
     });
 
     newEntries.forEach((e) => syncWorkoutEntryToSupabase(e));
+    setActiveTab('log');
   };
 
   const handleFullRefresh = useCallback(async () => {
@@ -691,7 +706,10 @@ export default function App() {
           <>
             <DateStrip
               selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
+              onSelectDate={(d) => {
+                setSelectedDate(d);
+                setMuscleFilter(null);
+              }}
               logsByDate={logsByDate}
             />
 
@@ -725,6 +743,7 @@ export default function App() {
 
               {/* Open Atmospheric Split Hero: Muscle Silhouette + Editorial Metrics */}
               <BodyMapSVG
+                selectedDate={selectedDate}
                 trainedMuscles={trainedMusclesToday}
                 trainedBackSubParts={backSubParts}
                 selectedMuscle={muscleFilter}
@@ -733,15 +752,8 @@ export default function App() {
                 onOpenAddExercise={() => setShowExercisePicker(true)}
               />
 
-              {/* AI Muscle-Recovery Coach + Workout Log */}
+              {/* Workout Log */}
               <div className="max-w-xl mx-auto px-4 pt-4 space-y-3">
-                <AICoachCard
-                  logsByDate={logsByDate}
-                  selectedDate={selectedDate}
-                  allExercises={allExercises}
-                  onLoadPlan={handleLoadAIPlan}
-                  onOpenAISettings={() => setShowAISettings(true)}
-                />
                 {visibleEntries.length > 0 && (
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F5F5F7]">
@@ -763,7 +775,7 @@ export default function App() {
                           : 'No exercises logged for this day'}
                       </p>
                       <p className="text-xs text-[#8A94A6] mt-1">
-                        Tap "+ Add Exercise" above or load a saved template.
+                        Tap "+ Add Lift" above or open the Coach tab for an AI plan.
                       </p>
                     </div>
                     {muscleFilter && (
@@ -811,6 +823,18 @@ export default function App() {
           </>
         )}
 
+        {activeTab === 'coach' && (
+          <div className="max-w-xl mx-auto px-4 pt-4 pb-32">
+            <AICoachCard
+              logsByDate={logsByDate}
+              selectedDate={selectedDate}
+              allExercises={allExercises}
+              onLoadPlan={handleLoadAIPlan}
+              onOpenAISettings={() => setShowAISettings(true)}
+            />
+          </div>
+        )}
+
         {activeTab === 'history' && (
           <HistoryTab
             logsByDate={logsByDate}
@@ -837,9 +861,9 @@ export default function App() {
       {/* Floating Glass Pill Bottom Navigation Dock */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-28px)] max-w-md z-30 rounded-full bg-[#161922]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-2 py-1.5"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-full bg-[#161922]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-1.5 py-1.5"
       >
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-4 gap-1">
           <button
             type="button"
             onClick={() => {
@@ -854,6 +878,21 @@ export default function App() {
           >
             <Dumbbell className="w-4 h-4" />
             Log
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowExercisePicker(false);
+              setActiveTab('coach');
+            }}
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              activeTab === 'coach' && !showExercisePicker
+                ? 'bg-[#F97316] text-[#090A0D]'
+                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            Coach
           </button>
           <button
             type="button"

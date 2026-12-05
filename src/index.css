@@ -74,6 +74,64 @@
   transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
+@keyframes runnerStride {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(1.2deg);
+  }
+}
+
+@keyframes speedStreak {
+  0% {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(-38px);
+    opacity: 0;
+  }
+}
+
+@keyframes cardioPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.28);
+    opacity: 0.2;
+  }
+}
+
+.animate-runner-stride {
+  animation: runnerStride 0.85s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transform-origin: center bottom;
+}
+
+.animate-runner-sprint {
+  animation: runnerStride 0.45s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transform-origin: center bottom;
+}
+
+.animate-speed-streak {
+  animation: speedStreak 1.1s linear infinite;
+}
+
+.animate-speed-streak-fast {
+  animation: speedStreak 0.55s linear infinite;
+}
+
+.animate-cardio-pulse {
+  animation: cardioPulse 1.4s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

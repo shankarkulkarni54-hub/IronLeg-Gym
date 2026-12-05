@@ -13,6 +13,7 @@ export default function AICoachCard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [plan, setPlan] = useState(null);
+  const [exerciseCount, setExerciseCount] = useState(5);
 
   const recovery = useMemo(
     () => computeMuscleRecovery(logsByDate, selectedDate),
@@ -61,6 +62,7 @@ export default function AICoachCard({
 
       const res = await callIronLegAI({
         action: 'coach',
+        exerciseCount,
         recoverySummary: recovery,
         recentLogs,
         knownExercises,
@@ -69,7 +71,10 @@ export default function AICoachCard({
       if (!res || !Array.isArray(res.exercises) || res.exercises.length === 0) {
         throw new Error('AI Coach returned an empty plan. Try again.');
       }
-      setPlan(res);
+      setPlan({
+        ...res,
+        exercises: res.exercises.slice(0, exerciseCount),
+      });
     } catch (err) {
       setError(err?.message || 'Failed to generate AI workout plan.');
     } finally {
@@ -124,9 +129,32 @@ export default function AICoachCard({
         </button>
       </div>
 
-      {/* Compact Recovery Readiness Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-        {readyMuscles.slice(0, 5).map((m) => (
+      {/* Exercise Count Selector */}
+      <div className="flex items-center justify-between gap-2 bg-[#090A0D] border border-white/[0.08] rounded-xl px-3 py-2">
+        <span className="text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider shrink-0">
+          How many lifts?
+        </span>
+        <div className="flex items-center gap-1">
+          {[3, 4, 5, 6, 7, 8].map((count) => (
+            <button
+              key={count}
+              type="button"
+              onClick={() => setExerciseCount(count)}
+              className={`w-8 h-8 rounded-lg font-mono-nums text-xs font-bold cursor-pointer transition-colors ${
+                exerciseCount === count
+                  ? 'bg-[#F97316] text-[#090A0D]'
+                  : 'bg-[#181B23] text-[#8A94A6] hover:text-[#F5F5F7]'
+              }`}
+            >
+              {count}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Recovery Readiness Pills */}
+      <div className="flex items-center gap-1.5 flex-wrap">
+        {readyMuscles.map((m) => (
           <span
             key={m}
             className="px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-[10px] font-bold shrink-0"
@@ -134,7 +162,7 @@ export default function AICoachCard({
             {m} • Ready
           </span>
         ))}
-        {recentMuscles.slice(0, 4).map((r) => (
+        {recentMuscles.map((r) => (
           <span
             key={r.muscle}
             className="px-2.5 py-1 rounded-full bg-[#090A0D] border border-white/[0.08] text-[#8A94A6] text-[10px] font-semibold shrink-0"
