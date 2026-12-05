@@ -1,12 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Dumbbell,
-  TrendingUp,
   CalendarDays,
   BookOpen,
-  Plus,
   Layers,
-  Flame,
   Cloud,
   CloudOff,
   CloudUpload,
@@ -46,11 +43,10 @@ import BodyMapSVG from './components/BodyMapSVG';
 import WorkoutEntryCard from './components/WorkoutEntryCard';
 import ExercisePickerModal from './components/ExercisePickerModal';
 import TemplatesModal from './components/TemplatesModal';
-import ProgressTab from './components/ProgressTab';
 import HistoryTab from './components/HistoryTab';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('log'); // 'log' | 'progress' | 'history'
+  const [activeTab, setActiveTab] = useState('log'); // 'log' | 'history'
   const [selectedDate, setSelectedDate] = useState(() => toDateKey());
   const [muscleFilter, setMuscleFilter] = useState(null);
 
@@ -573,11 +569,11 @@ export default function App() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="min-h-screen bg-[#0B0E14] text-slate-100 flex flex-col"
+      className="min-h-screen bg-[#090A0D] text-[#F5F5F7] flex flex-col"
     >
       {(pullDistance > 10 || isRefreshing) && (
         <div
-          className="flex items-center justify-center gap-2 text-xs font-semibold text-emerald-400 bg-[#0B0E14] overflow-hidden transition-all"
+          className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] bg-[#090A0D] overflow-hidden transition-all"
           style={{ height: isRefreshing ? 40 : Math.min(48, pullDistance) }}
         >
           <RefreshCw
@@ -593,14 +589,14 @@ export default function App() {
         </div>
       )}
       {/* Top App Bar */}
-      <header className="sticky top-0 z-30 bg-[#0B0E14]/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-              <Dumbbell className="w-5 h-5 text-slate-950 stroke-[2.5]" />
+      <header className="sticky top-0 z-30 bg-[#090A0D]/92 backdrop-blur-md border-b border-white/[0.08] px-3.5 py-3">
+        <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F97316] flex items-center justify-center shrink-0">
+              <Dumbbell className="w-5 h-5 text-[#090A0D] stroke-[2.5]" />
             </div>
-            <div>
-              <h1 className="text-base font-extrabold tracking-tight text-white leading-none">
+            <div className="min-w-0">
+              <h1 className="font-display text-2xl font-extrabold uppercase tracking-wider text-[#F5F5F7] leading-none">
                 IRONLEG
               </h1>
               <button
@@ -616,7 +612,7 @@ export default function App() {
                 }`}
               >
                 {syncState === 'offline' ? (
-                  <CloudOff className="w-3 h-3 text-slate-500" />
+                  <CloudOff className="w-3 h-3 text-[#8A94A6]" />
                 ) : (
                   <Cloud
                     className={`w-3 h-3 ${
@@ -625,10 +621,12 @@ export default function App() {
                   />
                 )}
                 <span
-                  className={`text-[10px] font-semibold uppercase tracking-wider ${
+                  className={`text-[10px] font-bold uppercase tracking-wider ${
                     syncState === 'error'
                       ? 'text-rose-400 underline decoration-dotted'
-                      : 'text-slate-400'
+                      : syncState === 'synced'
+                        ? 'text-emerald-400'
+                        : 'text-[#8A94A6]'
                   }`}
                 >
                   {syncState === 'offline'
@@ -645,21 +643,20 @@ export default function App() {
             </div>
           </div>
 
-          {/* Quick Gym Tools */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={refreshFromSupabase}
               disabled={syncState === 'syncing'}
-              className={`h-9 px-2.5 rounded-xl border flex items-center gap-1.5 text-xs font-bold active:scale-95 transition-colors ${
+              className={`h-9 px-3 rounded-full border flex items-center gap-1.5 text-xs font-bold cursor-pointer active:scale-95 transition-colors ${
                 syncState === 'error'
                   ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                  : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                  : 'bg-[#12141A] border-white/10 text-[#F5F5F7] hover:border-orange-500/45'
               } disabled:opacity-60`}
               title="Push local data to Supabase and pull cloud data"
             >
               <CloudUpload
-                className={`w-3.5 h-3.5 ${syncState === 'syncing' ? 'animate-pulse' : ''}`}
+                className={`w-3.5 h-3.5 text-[#F97316] ${syncState === 'syncing' ? 'animate-pulse' : ''}`}
               />
               <span className="text-[11px] whitespace-nowrap">
                 {syncState === 'syncing' ? 'Syncing...' : 'Sync to Cloud'}
@@ -668,20 +665,21 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowTemplates(true)}
-              className="w-9 h-9 rounded-xl bg-[#151A23] border border-slate-800 text-slate-300 flex items-center justify-center active:scale-95"
+              className="w-9 h-9 rounded-full bg-[#12141A] border border-white/10 text-[#F5F5F7] hover:border-orange-500/45 flex items-center justify-center cursor-pointer active:scale-95"
               title="Workout Templates"
+              aria-label="Workout Templates"
             >
-              <Layers className="w-4 h-4 text-emerald-400" />
+              <Layers className="w-4 h-4 text-[#F97316]" />
             </button>
           </div>
         </div>
         {syncState === 'error' && showSyncError && syncError && (
-          <div className="max-w-2xl mx-auto mt-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
+          <div className="max-w-xl mx-auto mt-2 px-3 py-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
             <span className="break-all">{syncError}</span>
             <button
               type="button"
               onClick={() => setShowSyncError(false)}
-              className="text-[11px] font-bold text-rose-200 shrink-0 px-2 py-0.5 rounded bg-rose-500/20"
+              className="text-[11px] font-bold text-rose-200 shrink-0 px-2 py-0.5 rounded bg-rose-500/20 cursor-pointer"
             >
               Dismiss
             </button>
@@ -699,172 +697,115 @@ export default function App() {
               logsByDate={logsByDate}
             />
 
-            <div className="p-3.5 space-y-3.5 pb-28 max-w-2xl mx-auto">
-              {/* Interactive Body Map */}
+            <div className="pb-32">
+              {/* Session Completed Header Banner when marked done */}
+              {isDayCompleted && (
+                <div className="max-w-xl mx-auto px-4 pt-3">
+                  <div className="rounded-2xl bg-emerald-500/12 border border-emerald-500/35 px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-display text-lg font-extrabold uppercase tracking-wide text-emerald-300 leading-none">
+                          Session Completed
+                        </div>
+                        <p className="text-[11px] text-[#8A94A6] mt-0.5 truncate">
+                          {currentDayEntries.length} exercises • {dayStats.sets} sets • {dayStats.volume.toLocaleString()} kg
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleToggleCompleteWorkout}
+                      className="h-9 px-3 rounded-full bg-[#090A0D] border border-white/10 text-xs font-bold text-[#F5F5F7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
+                    >
+                      <Undo2 className="w-3.5 h-3.5" />
+                      Undo
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Open Atmospheric Split Hero: Muscle Silhouette + Editorial Metrics */}
               <BodyMapSVG
                 trainedMuscles={trainedMusclesToday}
                 trainedBackSubParts={backSubParts}
                 selectedMuscle={muscleFilter}
                 onSelectMuscle={setMuscleFilter}
+                dayStats={dayStats}
+                onOpenTemplates={() => setShowTemplates(true)}
+                onOpenAddExercise={() => setShowExercisePicker(true)}
               />
 
-              {/* Day Summary + Primary Actions */}
-              <div className="flex items-center justify-between gap-2 flex-wrap bg-[#151A23] border border-slate-800/80 rounded-2xl p-3">
-                <div className="flex items-center gap-3.5 tabular-nums">
-                  <div>
-                    <div className="text-[10px] font-semibold uppercase text-slate-500">
-                      Sets
-                    </div>
-                    <div className="text-base font-extrabold text-white">
-                      {dayStats.sets}
-                    </div>
+              {/* Connected Fit AI Workout Log List */}
+              <div className="max-w-xl mx-auto px-4 pt-4 space-y-3">
+                {visibleEntries.length > 0 && (
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F5F5F7]">
+                      {muscleFilter ? `${muscleFilter} Log` : 'Workout Log'}
+                    </h2>
+                    <span className="font-mono-nums text-xs font-semibold text-[#8A94A6]">
+                      {visibleEntries.length} lift{visibleEntries.length === 1 ? '' : 's'}
+                    </span>
                   </div>
-                  <div className="h-7 w-px bg-slate-800" />
-                  <div>
-                    <div className="text-[10px] font-semibold uppercase text-slate-500">
-                      Volume
-                    </div>
-                    <div className="text-base font-extrabold text-emerald-400">
-                      {dayStats.volume.toLocaleString()} kg
-                    </div>
-                  </div>
-                  <div className="h-7 w-px bg-slate-800" />
-                  <div>
-                    <div className="text-[10px] font-semibold uppercase text-slate-500 flex items-center gap-1">
-                      <Flame className="w-3 h-3 text-amber-400" />
-                      Burn (est.)
-                    </div>
-                    <div className="text-base font-extrabold text-amber-400">
-                      ~{dayStats.estCalories} kcal
-                    </div>
-                  </div>
-                </div>
+                )}
 
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowTemplates(true)}
-                    className="h-10 px-3 rounded-xl bg-[#0B0E14] border border-slate-800 text-xs font-semibold text-slate-200 active:scale-95"
-                  >
-                    Templates
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowExercisePicker(true)}
-                    className="h-10 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 active:scale-95"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                    Add Exercise
-                  </button>
-                </div>
-              </div>
-
-              {/* Complete Workout Banner / Button */}
-              {currentDayEntries.length > 0 && (
-                <div
-                  className={`rounded-2xl border p-3 flex items-center justify-between gap-3 transition-colors ${
-                    isDayCompleted
-                      ? 'bg-emerald-500/15 border-emerald-500/40'
-                      : 'bg-[#151A23] border-slate-800/80'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CheckCircle2
-                      className={`w-5 h-5 shrink-0 ${
-                        isDayCompleted ? 'text-emerald-400' : 'text-slate-500'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white">
-                        {isDayCompleted
-                          ? 'Workout Completed'
-                          : 'Finish Today’s Session'}
-                      </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {isDayCompleted
-                          ? `All ${currentDayEntries.length} exercise${currentDayEntries.length === 1 ? '' : 's'} marked complete`
-                          : `Mark all ${currentDayEntries.length} exercise${currentDayEntries.length === 1 ? '' : 's'} as completed`}
-                      </div>
+                {visibleEntries.length === 0 ? (
+                  <div className="border border-dashed border-white/10 rounded-3xl p-8 text-center space-y-3">
+                    <Dumbbell className="w-10 h-10 text-[#8A94A6] mx-auto" />
+                    <div>
+                      <p className="text-sm font-bold text-[#F5F5F7]">
+                        {muscleFilter
+                          ? `No ${muscleFilter} exercises logged today`
+                          : 'No exercises logged for this day'}
+                      </p>
+                      <p className="text-xs text-[#8A94A6] mt-1">
+                        Tap "+ Add Exercise" above or load a saved template.
+                      </p>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleToggleCompleteWorkout}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95 transition-colors ${
-                      isDayCompleted
-                        ? 'bg-[#0B0E14] border border-slate-700 text-slate-200 hover:text-white'
-                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                    }`}
-                  >
-                    {isDayCompleted ? (
-                      <>
-                        <Undo2 className="w-3.5 h-3.5" />
-                        Undo
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Complete Workout
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-
-              {/* Logged Exercises */}
-              {visibleEntries.length === 0 ? (
-                <div className="bg-[#151A23] border border-dashed border-slate-800 rounded-2xl p-8 text-center space-y-3">
-                  <Dumbbell className="w-10 h-10 text-slate-600 mx-auto" />
-                  <div>
-                    <p className="text-sm font-semibold text-slate-300">
-                      {muscleFilter
-                        ? `No ${muscleFilter} exercises logged today`
-                        : 'No exercises logged for this day'}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Tap "+ Add Exercise" or load a saved routine template.
-                    </p>
-                  </div>
-                  <div className="flex items-center justify-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowExercisePicker(true)}
-                      className="px-4 h-10 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs active:scale-95"
-                    >
-                      + Add {muscleFilter || 'Exercise'}
-                    </button>
                     {muscleFilter && (
                       <button
                         type="button"
                         onClick={() => setMuscleFilter(null)}
-                        className="px-4 h-10 rounded-xl bg-[#0B0E14] border border-slate-800 text-slate-300 text-xs font-semibold"
+                        className="px-4 h-10 rounded-full bg-white/[0.06] border border-white/10 text-[#F5F5F7] text-xs font-semibold cursor-pointer"
                       >
-                        Show All
+                        Show All Zones
                       </button>
                     )}
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {visibleEntries.map((entry, idx) => (
-                    <WorkoutEntryCard
-                      key={entry.id}
-                      entry={entry}
-                      dateStr={selectedDate}
-                      logsByDate={logsByDate}
-                      isPR={isExercisePR(logsByDate, selectedDate, entry)}
-                      isTop={idx === 0}
-                      onUpdateEntry={handleUpdateEntry}
-                      onDeleteEntry={handleDeleteEntry}
-                    />
-                  ))}
-                </div>
-              )}
+                ) : (
+                  <div className="space-y-2.5">
+                    {visibleEntries.map((entry, idx) => (
+                      <WorkoutEntryCard
+                        key={entry.id}
+                        entry={entry}
+                        dateStr={selectedDate}
+                        logsByDate={logsByDate}
+                        isPR={isExercisePR(logsByDate, selectedDate, entry)}
+                        isTop={idx === 0}
+                        onUpdateEntry={handleUpdateEntry}
+                        onDeleteEntry={handleDeleteEntry}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Docked Complete Workout Action Bar */}
+                {currentDayEntries.length > 0 && !isDayCompleted && (
+                  <div className="pt-3">
+                    <button
+                      type="button"
+                      onClick={handleToggleCompleteWorkout}
+                      className="w-full h-13 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#090A0D] font-display text-xl font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-athletic shadow-lg shadow-emerald-500/20"
+                    >
+                      <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
+                      Complete Workout
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         )}
-
-        {activeTab === 'progress' && <ProgressTab logsByDate={logsByDate} />}
 
         {activeTab === 'history' && (
           <HistoryTab
@@ -875,48 +816,68 @@ export default function App() {
             }}
           />
         )}
+
+        {activeTab === 'lifts' && (
+          <ExercisePickerModal
+            exercises={allExercises}
+            initialMuscle={muscleFilter}
+            embedded
+            onSelectExercise={handleAddExerciseToDay}
+            onAddCustomExercise={handleAddCustomExercise}
+          />
+        )}
       </main>
 
-      {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#151A23]/95 backdrop-blur-md border-t border-slate-800/80 pb-safe">
-        <div className="max-w-2xl mx-auto grid grid-cols-4 h-16">
+      {/* Floating Glass Pill Bottom Navigation Dock */}
+      <nav
+        aria-label="Primary Navigation"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-28px)] max-w-md z-30 rounded-full bg-[#161922]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-2 py-1.5"
+      >
+        <div className="grid grid-cols-3 gap-1">
           <button
             type="button"
-            onClick={() => setActiveTab('log')}
-            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
-              activeTab === 'log' ? 'text-emerald-400' : 'text-slate-500'
+            onClick={() => {
+              setShowExercisePicker(false);
+              setActiveTab('log');
+            }}
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              activeTab === 'log' && !showExercisePicker
+                ? 'bg-[#F97316] text-[#090A0D]'
+                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
             }`}
           >
-            <Dumbbell className="w-5 h-5" />
+            <Dumbbell className="w-4 h-4" />
             Log
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('progress')}
-            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
-              activeTab === 'progress' ? 'text-emerald-400' : 'text-slate-500'
+            onClick={() => {
+              setShowExercisePicker(false);
+              setActiveTab('history');
+            }}
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              activeTab === 'history' && !showExercisePicker
+                ? 'bg-[#F97316] text-[#090A0D]'
+                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
             }`}
           >
-            <TrendingUp className="w-5 h-5" />
-            Progress
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('history')}
-            className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
-              activeTab === 'history' ? 'text-emerald-400' : 'text-slate-500'
-            }`}
-          >
-            <CalendarDays className="w-5 h-5" />
+            <CalendarDays className="w-4 h-4" />
             History
           </button>
           <button
             type="button"
-            onClick={() => setShowExercisePicker(true)}
-            className="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-emerald-400 transition-colors"
+            onClick={() => {
+              setShowExercisePicker(false);
+              setActiveTab('lifts');
+            }}
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+              activeTab === 'lifts' || showExercisePicker
+                ? 'bg-[#F97316] text-[#090A0D]'
+                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+            }`}
           >
-            <BookOpen className="w-5 h-5" />
-            Exercises
+            <BookOpen className="w-4 h-4" />
+            Lifts
           </button>
         </div>
       </nav>

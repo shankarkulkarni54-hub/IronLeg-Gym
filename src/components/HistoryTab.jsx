@@ -21,7 +21,7 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
   const [focusedDate, setFocusedDate] = useState(toDateKey(now));
 
   const firstOfMonth = new Date(year, month, 1);
-  const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday = 0
+  const startOffset = (firstOfMonth.getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
   const prevMonth = () => {
@@ -45,34 +45,35 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
   const focusedEntries = logsByDate[focusedDate] || [];
 
   return (
-    <div className="p-4 space-y-4 pb-24 max-w-2xl mx-auto">
-      {/* Header + CSV Export */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <CalendarDays className="w-5 h-5 text-emerald-400" />
-          <h2 className="text-base font-bold text-white">Workout History</h2>
+    <div className="pb-28 max-w-xl mx-auto">
+      {/* Open Calendar Stage */}
+      <div className="bg-gradient-to-b from-[#161922] to-[#090A0D] border-b border-white/[0.06] px-4 py-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <CalendarDays className="w-5 h-5 text-[#F97316]" />
+            <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-[#F5F5F7]">
+              Training Logbook
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => exportWorkoutsToCSV(logsByDate)}
+            className="flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-white/[0.05] border border-white/10 hover:border-orange-500/40 text-xs font-bold text-orange-300 cursor-pointer active:scale-95"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => exportWorkoutsToCSV(logsByDate)}
-          className="flex items-center gap-1.5 px-3.5 h-10 rounded-xl bg-[#151A23] border border-slate-800 hover:border-emerald-500/40 text-xs font-semibold text-emerald-400 active:scale-95"
-        >
-          <Download className="w-4 h-4" />
-          Export CSV
-        </button>
-      </div>
 
-      {/* Monthly Calendar */}
-      <div className="bg-[#151A23] border border-slate-800/80 rounded-2xl p-4">
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={prevMonth}
-            className="w-9 h-9 rounded-xl bg-[#0B0E14] border border-slate-800 flex items-center justify-center text-slate-300"
+            className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#F5F5F7] cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
-          <h3 className="text-sm font-bold text-white">
+          <h3 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F5F5F7]">
             {new Date(year, month).toLocaleDateString('en-US', {
               month: 'long',
               year: 'numeric',
@@ -81,13 +82,13 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
           <button
             type="button"
             onClick={nextMonth}
-            className="w-9 h-9 rounded-xl bg-[#0B0E14] border border-slate-800 flex items-center justify-center text-slate-300"
+            className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#F5F5F7] cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 mb-2">
+        <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-[#8A94A6]">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
             <div key={d}>{d}</div>
           ))}
@@ -109,12 +110,12 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
                 key={key}
                 type="button"
                 onClick={() => setFocusedDate(key)}
-                className={`h-11 rounded-xl flex flex-col items-center justify-center text-xs font-bold tabular-nums transition-all ${
+                className={`h-11 rounded-xl flex flex-col items-center justify-center text-xs font-bold font-mono-nums cursor-pointer transition-all ${
                   isSelected
-                    ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20'
+                    ? 'bg-[#F97316] text-[#090A0D]'
                     : hasWorkout
                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
-                      : 'bg-[#0B0E14]/70 text-slate-400 border border-slate-800/60'
+                      : 'text-[#8A94A6] hover:bg-white/[0.04]'
                 }`}
               >
                 <span>{day}</span>
@@ -127,53 +128,53 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
         </div>
       </div>
 
-      {/* Selected Day Summary */}
-      <div className="bg-[#151A23] border border-slate-800/80 rounded-2xl p-4 space-y-3">
+      {/* Selected Day Session Drawer */}
+      <section className="px-4 py-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F5F5F7]">
               {formatReadableDate(focusedDate)}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#8A94A6] font-mono-nums">
               {focusedEntries.length} exercise{focusedEntries.length === 1 ? '' : 's'} logged
             </p>
           </div>
           <button
             type="button"
             onClick={() => onJumpToDate(focusedDate)}
-            className="flex items-center gap-1 px-3 h-9 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold active:scale-95"
+            className="flex items-center gap-1 px-4 h-9 rounded-full bg-[#F97316] text-[#090A0D] text-xs font-extrabold uppercase tracking-wider cursor-pointer active:scale-95"
           >
-            Open in Log
+            Open Log
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {focusedEntries.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4 text-center">
+          <p className="text-xs text-[#8A94A6] py-6 text-center border-t border-white/[0.06]">
             No exercises recorded on this date.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className="divide-y divide-white/[0.07] border-t border-white/[0.07]">
             {focusedEntries.map((e) => {
               const vol = calcEntryVolume(e);
               const best1rm = calcEntryBest1RM(e);
               return (
                 <div
                   key={e.id}
-                  className="p-3 rounded-xl bg-[#0B0E14] border border-slate-800/80 flex items-center justify-between"
+                  className="py-3 flex items-center justify-between gap-2"
                 >
-                  <div>
-                    <div className="text-sm font-semibold text-white">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#F5F5F7] truncate">
                       {e.exerciseName}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                    <div className="text-[11px] text-[#8A94A6] mt-0.5 font-mono-nums">
                       {e.sets?.length || 0} sets •{' '}
                       {e.trackingType === 'weight_reps'
-                        ? `Vol ${Math.round(vol)} kg • Est 1RM ${best1rm} kg`
+                        ? `Vol ${Math.round(vol)} kg • 1RM ${best1rm} kg`
                         : e.muscleGroup}
                     </div>
                   </div>
-                  <span className="text-[11px] font-semibold text-emerald-400 px-2 py-1 rounded-lg bg-emerald-500/10">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-orange-300 px-2.5 py-1 rounded-full bg-orange-500/12 border border-orange-500/25 shrink-0">
                     {e.muscleGroup}
                   </span>
                 </div>
@@ -181,7 +182,7 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
             })}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
