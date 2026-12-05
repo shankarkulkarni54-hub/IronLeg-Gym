@@ -24,7 +24,6 @@ export function toValidUuid(id, context = '') {
       return id.slice(7);
     }
   }
-  // 128-bit deterministic UUIDv5-style hash over the full original string + context
   const str = `${String(id || '')}|${String(context || '')}` || String(Math.random());
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -55,7 +54,6 @@ export function formatSupabaseError(err) {
 
 const STORAGE_KEYS = {
   LOGS: 'ironleg_workout_logs_v1',
-  TEMPLATES: 'ironleg_workout_templates_v1',
   CUSTOM_EXERCISES: 'ironleg_custom_exercises_v1',
 };
 
@@ -136,35 +134,6 @@ export function saveLocalLogs(logsByDate) {
   }
 }
 
-export function loadLocalTemplates() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEYS.TEMPLATES);
-    const parsed = raw ? JSON.parse(raw) : [];
-    const seenIds = new Set();
-    let mutated = false;
-    for (const t of parsed) {
-      if (!t || typeof t !== 'object') continue;
-      if (!t.id || seenIds.has(t.id)) {
-        t.id = freshUuid();
-        mutated = true;
-      }
-      seenIds.add(t.id);
-    }
-    if (mutated) saveLocalTemplates(parsed);
-    return parsed;
-  } catch {
-    return [];
-  }
-}
-
-export function saveLocalTemplates(templates) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(templates));
-  } catch (e) {
-    console.warn('Failed to save templates to localStorage', e);
-  }
-}
-
 export function loadLocalCustomExercises() {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
@@ -216,15 +185,6 @@ function mapEntryToWorkoutLogRow(entry) {
   };
 }
 
-function mapTemplateToRow(template) {
-  return {
-    id: toValidUuid(template.id),
-    template_name: template.name,
-    exercises: Array.isArray(template.exercises) ? template.exercises : [],
-    created_at: template.createdAt || new Date().toISOString(),
-  };
-}
-
 function mapCustomExerciseToRow(exercise) {
   return {
     id: toValidUuid(exercise.id),
@@ -236,7 +196,6 @@ function mapCustomExerciseToRow(exercise) {
   };
 }
 
-// Background Supabase sync helpers (non-blocking, offline-first)
 export async function syncWorkoutEntryToSupabase(entry) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
   try {
@@ -257,33 +216,6 @@ export async function deleteWorkoutEntryFromSupabase(entryId) {
       .from('workout_logs')
       .delete()
       .eq('id', toValidUuid(entryId));
-    if (error) return { ok: false, error };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err };
-  }
-}
-
-export async function syncTemplateToSupabase(template) {
-  if (!supabase || !navigator.onLine) return { ok: false, offline: true };
-  try {
-    const { error } = await supabase
-      .from('workout_templates')
-      .upsert(mapTemplateToRow(template), { onConflict: 'id' });
-    if (error) return { ok: false, error };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err };
-  }
-}
-
-export async function deleteTemplateFromSupabase(templateId) {
-  if (!supabase || !navigator.onLine) return { ok: false, offline: true };
-  try {
-    const { error } = await supabase
-      .from('workout_templates')
-      .delete()
-      .eq('id', toValidUuid(templateId));
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -329,7 +261,6 @@ async function safeUpsertBatch(table, rows) {
 
 export async function pushAllLocalToSupabase({
   logsByDate = {},
-  templates = [],
   customExercises = [],
 }) {
   if (!supabase || !navigator.onLine) {
@@ -353,10 +284,6 @@ export async function pushAllLocalToSupabase({
     }
 
     const logRows = dedupeByKey(rawLogRows, (r) => r.id);
-    const templateRows = dedupeByKey(
-      dedupeByKey(templates.map(mapTemplateToRow), (r) => r.id),
-      (r) => (r.template_name || '').toLowerCase() || r.id
-    );
     const customRows = dedupeByKey(
       dedupeByKey(customExercises.map(mapCustomExerciseToRow), (r) => r.id),
       (r) => (r.exercise_name || '').toLowerCase() || r.id
@@ -364,7 +291,6 @@ export async function pushAllLocalToSupabase({
 
     const results = await Promise.all([
       safeUpsertBatch('workout_logs', logRows),
-      safeUpsertBatch('workout_templates', templateRows),
       safeUpsertBatch('custom_exercises', customRows),
     ]);
     const firstErr = results.find((r) => r.error)?.error || null;
@@ -377,7 +303,6 @@ export async function pushAllLocalToSupabase({
       ok: true,
       pushedCounts: {
         logs: logRows.length,
-        templates: templateRows.length,
         customExercises: customRows.length,
       },
     };
@@ -389,21 +314,15 @@ export async function pushAllLocalToSupabase({
 export async function pullFromSupabase() {
   if (!supabase || !navigator.onLine) return null;
   try {
-    const [logsRes, templatesRes, customRes] = await Promise.all([
+    const [logsRes, customRes] = await Promise.all([
       supabase.from('workout_logs').select('*'),
-      supabase.from('workout_templates').select('*'),
       supabase.from('custom_exercises').select('*'),
     ]);
 
-    const firstError =
-      logsRes.error || templatesRes.error || customRes.error || null;
+    const firstError = logsRes.error || customRes.error || null;
 
     return {
       logs: !logsRes.error && Array.isArray(logsRes.data) ? logsRes.data : null,
-      templates:
-        !templatesRes.error && Array.isArray(templatesRes.data)
-          ? templatesRes.data
-          : null,
       customExercises:
         !customRes.error && Array.isArray(customRes.data)
           ? customRes.data
@@ -411,6 +330,6 @@ export async function pullFromSupabase() {
       error: firstError,
     };
   } catch (err) {
-    return { logs: null, templates: null, customExercises: null, error: err };
+    return { logs: null, customExercises: null, error: err };
   }
 }

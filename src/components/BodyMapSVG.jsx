@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RotateCw, Flame, Plus, Layers } from 'lucide-react';
+import { RotateCw, Flame, Plus } from 'lucide-react';
 
 export default function BodyMapSVG({
   trainedMuscles = [],
@@ -7,7 +7,6 @@ export default function BodyMapSVG({
   selectedMuscle = null,
   onSelectMuscle,
   dayStats = { sets: 0, volume: 0, estCalories: 0 },
-  onOpenTemplates,
   onOpenAddExercise,
 }) {
   const [view, setView] = useState('front');
@@ -207,19 +206,10 @@ export default function BodyMapSVG({
               <button
                 type="button"
                 onClick={onOpenAddExercise}
-                className="flex-1 h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-xs uppercase tracking-wider cursor-pointer active:scale-[0.97] transition-[transform,background-color] duration-150 ease-athletic flex items-center justify-center gap-1"
+                className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-xs uppercase tracking-wider cursor-pointer active:scale-[0.97] transition-[transform,background-color] duration-150 ease-athletic flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 Add Lift
-              </button>
-              <button
-                type="button"
-                onClick={onOpenTemplates}
-                className="w-11 h-11 rounded-full bg-white/[0.05] border border-white/10 hover:border-white/25 text-[#F5F5F7] flex items-center justify-center cursor-pointer active:scale-[0.97] shrink-0"
-                title="Workout Templates"
-                aria-label="Workout Templates"
-              >
-                <Layers className="w-4 h-4 text-[#F97316]" />
               </button>
             </div>
           </div>

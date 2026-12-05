@@ -3,7 +3,7 @@ import {
   Dumbbell,
   CalendarDays,
   BookOpen,
-  Layers,
+  KeyRound,
   Cloud,
   CloudOff,
   CloudUpload,
@@ -15,14 +15,10 @@ import { DEFAULT_EXERCISES, inferEquipmentFromName } from './data/exercises';
 import {
   loadLocalLogs,
   saveLocalLogs,
-  loadLocalTemplates,
-  saveLocalTemplates,
   loadLocalCustomExercises,
   saveLocalCustomExercises,
   syncWorkoutEntryToSupabase,
   deleteWorkoutEntryFromSupabase,
-  syncTemplateToSupabase,
-  deleteTemplateFromSupabase,
   syncCustomExerciseToSupabase,
   pushAllLocalToSupabase,
   pullFromSupabase,
@@ -30,6 +26,7 @@ import {
   formatSupabaseError,
   supabase,
 } from './lib/supabase';
+import { loadLocalGeminiKey } from './lib/ai';
 import {
   calcEntryVolume,
   estimateDailyCalories,
@@ -42,7 +39,8 @@ import DateStrip from './components/DateStrip';
 import BodyMapSVG from './components/BodyMapSVG';
 import WorkoutEntryCard from './components/WorkoutEntryCard';
 import ExercisePickerModal from './components/ExercisePickerModal';
-import TemplatesModal from './components/TemplatesModal';
+import AICoachCard from './components/AICoachCard';
+import AISettingsModal from './components/AISettingsModal';
 import HistoryTab from './components/HistoryTab';
 
 export default function App() {
@@ -52,7 +50,6 @@ export default function App() {
 
   // Offline-first state
   const [logsByDate, setLogsByDate] = useState(() => loadLocalLogs());
-  const [templates, setTemplates] = useState(() => loadLocalTemplates());
   const [customExercises, setCustomExercises] = useState(() =>
     loadLocalCustomExercises()
   );
@@ -62,21 +59,30 @@ export default function App() {
 
   // Modals
   const [showExercisePicker, setShowExercisePicker] = useState(false);
-  const [showTemplates, setShowTemplates] = useState(false);
+  const [showAISettings, setShowAISettings] = useState(false);
+  const [hasLocalAIKey, setHasLocalAIKey] = useState(() =>
+    Boolean(loadLocalGeminiKey())
+  );
 
   const allExercises = useMemo(
     () => [...customExercises, ...DEFAULT_EXERCISES],
     [customExercises]
   );
 
+  const recentExerciseNames = useMemo(() => {
+    const names = new Set();
+    for (const entries of Object.values(logsByDate)) {
+      for (const e of entries || []) {
+        if (e?.exerciseName) names.add(e.exerciseName);
+      }
+    }
+    return Array.from(names);
+  }, [logsByDate]);
+
   // Persist to localStorage on change
   useEffect(() => {
     saveLocalLogs(logsByDate);
   }, [logsByDate]);
-
-  useEffect(() => {
-    saveLocalTemplates(templates);
-  }, [templates]);
 
   useEffect(() => {
     saveLocalCustomExercises(customExercises);
@@ -88,12 +94,12 @@ export default function App() {
   const [syncError, setSyncError] = useState('');
   const [showSyncError, setShowSyncError] = useState(false);
   const touchStartYRef = useRef(null);
-  const latestDataRef = useRef({ logsByDate, templates, customExercises });
+  const latestDataRef = useRef({ logsByDate, customExercises });
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
-    latestDataRef.current = { logsByDate, templates, customExercises };
-  }, [logsByDate, templates, customExercises]);
+    latestDataRef.current = { logsByDate, customExercises };
+  }, [logsByDate, customExercises]);
 
   const refreshFromSupabase = useCallback(async () => {
     if (!supabase || !navigator.onLine) {
@@ -209,30 +215,6 @@ export default function App() {
       }
     }
 
-    if (remote.templates && remote.templates.length > 0) {
-      setTemplates((prev) => {
-        const existingIds = new Set(prev.map((t) => t.id));
-        const existingNames = new Set(
-          prev.map((t) => (t.name || '').trim().toLowerCase())
-        );
-        const merged = [...prev];
-        for (const t of remote.templates) {
-          const tName = (t.template_name || t.name || '').trim();
-          if (!existingIds.has(t.id) && !existingNames.has(tName.toLowerCase())) {
-            merged.push({
-              id: t.id,
-              name: tName,
-              exercises: Array.isArray(t.exercises) ? t.exercises : [],
-              createdAt: t.created_at,
-            });
-            existingIds.add(t.id);
-            existingNames.add(tName.toLowerCase());
-          }
-        }
-        return merged;
-      });
-    }
-
     if (remote.customExercises && remote.customExercises.length > 0) {
       setCustomExercises((prev) => {
         const existingIds = new Set(prev.map((c) => c.id));
@@ -274,7 +256,6 @@ export default function App() {
     const timer = setTimeout(async () => {
       const res = await pushAllLocalToSupabase({
         logsByDate,
-        templates,
         customExercises,
       });
       if (res.ok) {
@@ -289,7 +270,7 @@ export default function App() {
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [logsByDate, templates, customExercises]);
+  }, [logsByDate, customExercises]);
 
   // Network listeners + initial Supabase pull + SW controllerchange reload
   useEffect(() => {
@@ -474,40 +455,54 @@ export default function App() {
     syncCustomExerciseToSupabase(ex);
   };
 
-  const handleSaveTemplate = (tpl) => {
-    setTemplates((prev) => [tpl, ...prev]);
-    syncTemplateToSupabase(tpl);
-  };
+  const handleLoadAIPlan = (suggestedExercises = []) => {
+    if (!Array.isArray(suggestedExercises) || suggestedExercises.length === 0) return;
 
-  const handleDeleteTemplate = (tplId) => {
-    setTemplates((prev) => prev.filter((t) => t.id !== tplId));
-    deleteTemplateFromSupabase(tplId);
-  };
+    const newEntries = [];
+    for (const item of suggestedExercises) {
+      const name = (item.name || '').trim();
+      if (!name) continue;
 
-  const handleLoadTemplate = (tpl) => {
-    const newEntries = tpl.exercises.map((item) => ({
-      id: generateId(),
-      date: selectedDate,
-      exerciseId: item.exerciseId,
-      exerciseName: item.exerciseName,
-      muscleGroup: item.muscleGroup,
-      equipment: item.equipment,
-      trackingType: item.trackingType || 'weight_reps',
-      sets: Array.from({ length: item.setsCount || 3 }, () => ({
+      const matched = allExercises.find(
+        (ex) => ex.name.toLowerCase() === name.toLowerCase()
+      );
+      const tracking = item.trackingType || matched?.trackingType || 'weight_reps';
+      const setCount = Math.max(1, Math.min(10, Number(item.sets) || 3));
+      const repsCount = Math.max(1, Number(item.reps) || 10);
+      const weightVal = tracking === 'weight_reps' ? Number(item.weight) || 20 : 0;
+
+      newEntries.push({
         id: generateId(),
-        type: 'N',
-        weight: item.trackingType === 'weight_reps' ? item.defaultWeight ?? 20 : 0,
-        reps: item.defaultReps ?? 10,
-        distance: 0,
-        completed: false,
-      })),
-      updatedAt: new Date().toISOString(),
-    }));
+        date: selectedDate,
+        exerciseId:
+          matched?.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        exerciseName: matched?.name || name,
+        muscleGroup: item.muscleGroup || matched?.muscleGroup || 'Chest',
+        equipment: inferEquipmentFromName(
+          name,
+          item.equipment || matched?.equipment
+        ),
+        trackingType: tracking,
+        sets: Array.from({ length: setCount }, () => ({
+          id: generateId(),
+          type: 'N',
+          weight: weightVal,
+          reps: repsCount,
+          distance: 0,
+          completed: false,
+        })),
+        updatedAt: new Date().toISOString(),
+      });
+    }
 
-    setLogsByDate((prev) => ({
-      ...prev,
-      [selectedDate]: [...(prev[selectedDate] || []), ...newEntries],
-    }));
+    setLogsByDate((prev) => {
+      const existing = prev[selectedDate] || [];
+      const { deduped } = dedupeDayEntries([...newEntries, ...existing]);
+      return {
+        ...prev,
+        [selectedDate]: deduped,
+      };
+    });
 
     newEntries.forEach((e) => syncWorkoutEntryToSupabase(e));
   };
@@ -538,7 +533,7 @@ export default function App() {
   }, [isRefreshing, refreshFromSupabase]);
 
   const handleTouchStart = (e) => {
-    if (showExercisePicker || showTemplates) return;
+    if (showExercisePicker || showAISettings) return;
     if (window.scrollY <= 0) {
       touchStartYRef.current = e.touches[0].clientY;
     } else {
@@ -664,12 +659,15 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setShowTemplates(true)}
-              className="w-9 h-9 rounded-full bg-[#12141A] border border-white/10 text-[#F5F5F7] hover:border-orange-500/45 flex items-center justify-center cursor-pointer active:scale-95"
-              title="Workout Templates"
-              aria-label="Workout Templates"
+              onClick={() => setShowAISettings(true)}
+              className="w-9 h-9 rounded-full bg-[#12141A] border border-white/10 text-[#F5F5F7] hover:border-orange-500/45 flex items-center justify-center cursor-pointer active:scale-95 relative"
+              title="AI Settings (Gemini API Key)"
+              aria-label="AI Settings"
             >
-              <Layers className="w-4 h-4 text-[#F97316]" />
+              <KeyRound className="w-4 h-4 text-[#F97316]" />
+              {hasLocalAIKey && (
+                <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#090A0D] absolute top-1 right-1" />
+              )}
             </button>
           </div>
         </div>
@@ -697,7 +695,7 @@ export default function App() {
               logsByDate={logsByDate}
             />
 
-            <div className="pb-32">
+            <div className="pb-40">
               {/* Session Completed Header Banner when marked done */}
               {isDayCompleted && (
                 <div className="max-w-xl mx-auto px-4 pt-3">
@@ -732,12 +730,18 @@ export default function App() {
                 selectedMuscle={muscleFilter}
                 onSelectMuscle={setMuscleFilter}
                 dayStats={dayStats}
-                onOpenTemplates={() => setShowTemplates(true)}
                 onOpenAddExercise={() => setShowExercisePicker(true)}
               />
 
-              {/* Connected Fit AI Workout Log List */}
+              {/* AI Muscle-Recovery Coach + Workout Log */}
               <div className="max-w-xl mx-auto px-4 pt-4 space-y-3">
+                <AICoachCard
+                  logsByDate={logsByDate}
+                  selectedDate={selectedDate}
+                  allExercises={allExercises}
+                  onLoadPlan={handleLoadAIPlan}
+                  onOpenAISettings={() => setShowAISettings(true)}
+                />
                 {visibleEntries.length > 0 && (
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F5F5F7]">
@@ -820,10 +824,12 @@ export default function App() {
         {activeTab === 'lifts' && (
           <ExercisePickerModal
             exercises={allExercises}
+            recentExerciseNames={recentExerciseNames}
             initialMuscle={muscleFilter}
             embedded
             onSelectExercise={handleAddExerciseToDay}
             onAddCustomExercise={handleAddCustomExercise}
+            onOpenAISettings={() => setShowAISettings(true)}
           />
         )}
       </main>
@@ -886,21 +892,19 @@ export default function App() {
       {showExercisePicker && (
         <ExercisePickerModal
           exercises={allExercises}
+          recentExerciseNames={recentExerciseNames}
           initialMuscle={muscleFilter}
           onSelectExercise={handleAddExerciseToDay}
           onAddCustomExercise={handleAddCustomExercise}
+          onOpenAISettings={() => setShowAISettings(true)}
           onClose={() => setShowExercisePicker(false)}
         />
       )}
 
-      {showTemplates && (
-        <TemplatesModal
-          templates={templates}
-          currentDayEntries={currentDayEntries}
-          onSaveTemplate={handleSaveTemplate}
-          onLoadTemplate={handleLoadTemplate}
-          onDeleteTemplate={handleDeleteTemplate}
-          onClose={() => setShowTemplates(false)}
+      {showAISettings && (
+        <AISettingsModal
+          onSaved={(saved) => setHasLocalAIKey(saved)}
+          onClose={() => setShowAISettings(false)}
         />
       )}
     </div>

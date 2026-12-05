@@ -1,7 +1,20 @@
-import React, { useState, useMemo } from 'react';
-import { Search, Plus, X, Dumbbell, Check, Cable, Cpu, User } from 'lucide-react';
+import React, { useState, useMemo, useRef } from 'react';
+import {
+  Search,
+  Plus,
+  X,
+  Dumbbell,
+  Check,
+  Cable,
+  Cpu,
+  User,
+  Camera,
+  Loader2,
+  Sparkles,
+} from 'lucide-react';
 import { MUSCLE_GROUPS, EQUIPMENT_TYPES, TRACKING_TYPES } from '../data/exercises';
 import { generateId } from '../utils/workoutMath';
+import { callIronLegAI, compressImageToBase64 } from '../lib/ai';
 
 const EQUIP_ICON = {
   Barbell: Dumbbell,
@@ -13,10 +26,12 @@ const EQUIP_ICON = {
 
 export default function ExercisePickerModal({
   exercises,
+  recentExerciseNames = [],
   initialMuscle = null,
   embedded = false,
   onSelectExercise,
   onAddCustomExercise,
+  onOpenAISettings,
   onClose,
 }) {
   const [search, setSearch] = useState('');
@@ -28,6 +43,14 @@ export default function ExercisePickerModal({
   const [customMuscle, setCustomMuscle] = useState(initialMuscle || 'Chest');
   const [customEquipment, setCustomEquipment] = useState('Barbell');
   const [customTracking, setCustomTracking] = useState('weight_reps');
+
+  // Camera Scanner State
+  const cameraInputRef = useRef(null);
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const [scanResult, setScanResult] = useState(null);
+  const [scanPreview, setScanPreview] = useState('');
+  const [selectedScanName, setSelectedScanName] = useState('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -55,6 +78,81 @@ export default function ExercisePickerModal({
       createdAt: new Date().toISOString(),
     };
     onAddCustomExercise(newEx);
+    onSelectExercise(newEx);
+  };
+
+  const handleCameraSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setScanLoading(true);
+    setScanError('');
+    setScanResult(null);
+
+    try {
+      const { base64, mimeType, previewUrl } = await compressImageToBase64(
+        file,
+        800,
+        0.8
+      );
+      setScanPreview(previewUrl);
+
+      const knownSet = new Set([
+        ...exercises.map((ex) => ex.name),
+        ...recentExerciseNames,
+      ]);
+
+      const res = await callIronLegAI({
+        action: 'scan',
+        imageBase64: base64,
+        mimeType,
+        knownExerciseNames: Array.from(knownSet).slice(0, 120),
+      });
+
+      const primaryName =
+        res.matchedExistingName || res.exerciseName || 'Detected Exercise';
+      setScanResult(res);
+      setSelectedScanName(primaryName);
+    } catch (err) {
+      setScanError(err?.message || 'Could not identify exercise from photo.');
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  const handleAddScannedExercise = () => {
+    if (!scanResult) return;
+    const chosenName = (selectedScanName || scanResult.exerciseName || '').trim();
+    if (!chosenName) return;
+
+    const existing = exercises.find(
+      (ex) => ex.name.toLowerCase() === chosenName.toLowerCase()
+    );
+
+    if (existing) {
+      setScanResult(null);
+      setScanPreview('');
+      onSelectExercise(existing);
+      return;
+    }
+
+    const newEx = {
+      id: generateId(),
+      name: chosenName,
+      muscleGroup: MUSCLE_GROUPS.includes(scanResult.muscleGroup)
+        ? scanResult.muscleGroup
+        : 'Chest',
+      equipment: EQUIPMENT_TYPES.includes(scanResult.equipment)
+        ? scanResult.equipment
+        : 'Machine',
+      trackingType: scanResult.trackingType || 'weight_reps',
+      isCustom: true,
+      createdAt: new Date().toISOString(),
+    };
+    onAddCustomExercise(newEx);
+    setScanResult(null);
+    setScanPreview('');
     onSelectExercise(newEx);
   };
 
@@ -195,16 +293,145 @@ export default function ExercisePickerModal({
       ) : (
         <>
           <div className="p-3.5 space-y-2.5 bg-[#090A0D] border-b border-white/[0.08]">
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#8A94A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            {/* Search + Camera Scan Button */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#8A94A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search 70+ exercises..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#12141A] border border-white/10 text-sm text-[#F5F5F7] placeholder-[#8A94A6]/60 focus:outline-none focus:border-[#F97316]"
+                />
+              </div>
               <input
-                type="text"
-                placeholder="Search 70+ exercises..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#12141A] border border-white/10 text-sm text-[#F5F5F7] placeholder-[#8A94A6]/60 focus:outline-none focus:border-[#F97316]"
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleCameraSelected}
+                className="hidden"
               />
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={scanLoading}
+                className="h-11 px-3 rounded-xl bg-[#181B23] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60"
+                title="Snap a photo of a gym machine or lift"
+              >
+                {scanLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
+                ) : (
+                  <Camera className="w-4 h-4 text-[#F97316]" />
+                )}
+                <span className="whitespace-nowrap">
+                  {scanLoading ? 'Scanning...' : 'Scan Machine'}
+                </span>
+              </button>
             </div>
+
+            {scanError && (
+              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
+                <span className="break-words">{scanError}</span>
+                {onOpenAISettings && (
+                  <button
+                    type="button"
+                    onClick={onOpenAISettings}
+                    className="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-200 font-bold text-[10px] uppercase shrink-0 cursor-pointer"
+                  >
+                    AI Key
+                  </button>
+                )}
+              </div>
+            )}
+
+            {scanResult && (
+              <div className="surface-elevated rounded-2xl p-3 space-y-2.5 border border-[#F97316]/45">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {scanPreview && (
+                      <img
+                        src={scanPreview}
+                        alt="Scanned exercise"
+                        className="w-12 h-12 rounded-xl object-cover border border-white/10 shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#F97316]">
+                          <Sparkles className="w-3 h-3" />
+                          AI Detected
+                        </span>
+                        {scanResult.matchedExistingName && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[9px] font-bold uppercase">
+                            Matched Library
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-sm font-bold text-[#F5F5F7] truncate mt-0.5">
+                        {selectedScanName}
+                      </div>
+                      <div className="text-[11px] text-[#8A94A6]">
+                        {scanResult.muscleGroup} • {scanResult.equipment}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScanResult(null);
+                      setScanPreview('');
+                    }}
+                    className="w-8 h-8 rounded-full bg-[#090A0D] text-[#8A94A6] hover:text-[#F5F5F7] flex items-center justify-center shrink-0 cursor-pointer"
+                    aria-label="Dismiss scan result"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {scanResult.confidenceNote && (
+                  <p className="text-[11px] text-[#8A94A6] leading-snug">
+                    {scanResult.confidenceNote}
+                  </p>
+                )}
+
+                {/* Primary + 2 Quick Alternatives */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    scanResult.matchedExistingName || scanResult.exerciseName,
+                    ...(Array.isArray(scanResult.alternatives)
+                      ? scanResult.alternatives.slice(0, 2)
+                      : []),
+                  ]
+                    .filter(Boolean)
+                    .filter((v, i, a) => a.indexOf(v) === i)
+                    .map((alt) => (
+                      <button
+                        key={alt}
+                        type="button"
+                        onClick={() => setSelectedScanName(alt)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                          selectedScanName === alt
+                            ? 'bg-[#F97316] text-[#090A0D]'
+                            : 'bg-[#090A0D] border border-white/10 text-[#8A94A6] hover:text-[#F5F5F7]'
+                        }`}
+                      >
+                        {alt}
+                      </button>
+                    ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddScannedExercise}
+                  className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#090A0D] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  Add to Today’s Log
+                </button>
+              </div>
+            )}
 
             <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {['All', ...MUSCLE_GROUPS].map((m) => (
