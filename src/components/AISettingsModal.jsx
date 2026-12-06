@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, KeyRound, Eye, EyeOff, Check, Trash2 } from 'lucide-react';
+import { X, KeyRound, Eye, EyeOff, Check, Trash2, Loader2, Activity } from 'lucide-react';
 import {
   loadLocalGeminiKey,
   saveLocalGeminiKey,
@@ -7,6 +7,7 @@ import {
   saveLocalGroqKey,
   loadLocalOpenRouterKey,
   saveLocalOpenRouterKey,
+  testGeminiKey,
 } from '../lib/ai';
 
 export default function AISettingsModal({ onClose, onSaved }) {
@@ -18,6 +19,9 @@ export default function AISettingsModal({ onClose, onSaved }) {
     groq: false,
     openrouter: false,
   });
+  const [testing, setTesting] = useState(false);
+  const [testResults, setTestResults] = useState(null);
+  const [testError, setTestError] = useState('');
 
   const hasAnyKey = Boolean(
     geminiKey.trim() || groqKey.trim() || openRouterKey.trim()
@@ -39,7 +43,34 @@ export default function AISettingsModal({ onClose, onSaved }) {
     saveLocalGeminiKey('');
     saveLocalGroqKey('');
     saveLocalOpenRouterKey('');
+    setTestResults(null);
+    setTestError('');
     if (onSaved) onSaved(false);
+  };
+
+  const handleTestGemini = async () => {
+    const trimmed = geminiKey.trim();
+    if (!trimmed) {
+      setTestError('Paste a Gemini API key above before testing.');
+      setTestResults(null);
+      return;
+    }
+    // Persist trimmed key right away so subsequent Coach/Scan calls use the exact tested key
+    saveLocalGeminiKey(trimmed);
+    setGeminiKey(trimmed);
+    if (onSaved) onSaved(true);
+
+    setTesting(true);
+    setTestError('');
+    setTestResults(null);
+    try {
+      const results = await testGeminiKey(trimmed);
+      setTestResults(results);
+    } catch (err) {
+      setTestError(err?.message || 'Could not test Gemini API key.');
+    } finally {
+      setTesting(false);
+    }
   };
 
   const keyFields = [
@@ -79,7 +110,7 @@ export default function AISettingsModal({ onClose, onSaved }) {
                 AI Settings
               </h2>
               <p className="text-xs text-[#86A89E] mt-0.5">
-                8s failover: Gemini → Groq → OpenRouter
+                15s failover: Gemini → Groq → OpenRouter
               </p>
             </div>
           </div>
@@ -124,6 +155,56 @@ export default function AISettingsModal({ onClose, onSaved }) {
                     {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                {field.id === 'gemini' && (
+                  <div className="mt-2 space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleTestGemini}
+                      disabled={testing || !geminiKey.trim()}
+                      className="w-full h-9 rounded-xl bg-[#091514] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                    >
+                      {testing ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#F97316]" />
+                          Testing Gemini Key...
+                        </>
+                      ) : (
+                        <>
+                          <Activity className="w-3.5 h-3.5 text-[#F97316]" />
+                          Test Gemini Key
+                        </>
+                      )}
+                    </button>
+
+                    {testError && (
+                      <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300 break-words">
+                        {testError}
+                      </div>
+                    )}
+
+                    {testResults && (
+                      <div className="p-2.5 rounded-xl bg-[#091514] border border-white/10 space-y-1.5">
+                        {testResults.map((r) => (
+                          <div
+                            key={r.model}
+                            className="flex items-start justify-between gap-2 text-[11px]"
+                          >
+                            <span className="font-mono-nums font-bold text-[#F2FBF7] shrink-0">
+                              {r.model}
+                            </span>
+                            <span
+                              className={`text-right break-words font-mono-nums ${
+                                r.ok ? 'text-emerald-300 font-bold' : 'text-rose-300'
+                              }`}
+                            >
+                              {r.message}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

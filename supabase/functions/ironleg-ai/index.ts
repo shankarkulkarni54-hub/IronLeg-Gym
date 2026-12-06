@@ -152,7 +152,17 @@ Return ONLY valid JSON with this exact schema:
 
     for (let i = 0; i < MODEL_CHAIN.length; i++) {
       modelUsed = MODEL_CHAIN[i];
-      res = await callGemini(apiKey, modelUsed, geminiBody);
+      const modelBody =
+        modelUsed === 'gemini-4-hydrogen' && geminiBody?.generationConfig
+          ? {
+              ...geminiBody,
+              generationConfig: {
+                ...(geminiBody.generationConfig as Record<string, unknown>),
+                thinkingConfig: { thinkingLevel: 'low' },
+              },
+            }
+          : geminiBody;
+      res = await callGemini(apiKey, modelUsed, modelBody);
       if (res.ok) break;
       if (i < MODEL_CHAIN.length - 1 && (res.status === 429 || res.status === 503)) {
         await new Promise((r) => setTimeout(r, 500));

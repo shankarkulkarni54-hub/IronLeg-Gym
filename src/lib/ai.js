@@ -4,8 +4,12 @@ import { addDays, parseDateKey, toDateKey } from '../utils/workoutMath';
 const GEMINI_KEY_STORAGE = 'ironleg_gemini_api_key_v1';
 const GROQ_KEY_STORAGE = 'ironleg_groq_api_key_v1';
 const OPENROUTER_KEY_STORAGE = 'ironleg_openrouter_api_key_v1';
-const AI_TIMEOUT_MS = 8000;
-const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
+const AI_TIMEOUT_MS = 15000;
+const GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
+];
 
 const TRACKED_MUSCLES = [
   'Chest',
@@ -21,7 +25,7 @@ const TRACKED_MUSCLES = [
 
 export function loadLocalGeminiKey() {
   try {
-    return localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+    return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
   } catch {
     return '';
   }
@@ -42,7 +46,7 @@ export function saveLocalGeminiKey(key) {
 
 function loadLocalKey(storageKey) {
   try {
-    return localStorage.getItem(storageKey) || '';
+    return (localStorage.getItem(storageKey) || '').trim();
   } catch {
     return '';
   }
@@ -214,7 +218,12 @@ Return ONLY valid JSON with this exact schema:
 }`;
 }
 
-function buildGeminiBody(payload) {
+function buildGeminiBody(payload, model = '') {
+  const thinkingPatch =
+    model === 'gemini-4-hydrogen'
+      ? { thinkingConfig: { thinkingLevel: 'low' } }
+      : {};
+
   if (payload.action === 'coach') {
     return {
       contents: [{ role: 'user', parts: [{ text: buildCoachPrompt(payload) }] }],
@@ -222,6 +231,7 @@ function buildGeminiBody(payload) {
         temperature: 0.4,
         maxOutputTokens: 8192,
         responseMimeType: 'application/json',
+        ...thinkingPatch,
       },
     };
   }
@@ -238,7 +248,11 @@ function buildGeminiBody(payload) {
 
   return {
     contents: [{ role: 'user', parts }],
-    generationConfig: { temperature: 0.25, responseMimeType: 'application/json' },
+    generationConfig: {
+      temperature: 0.25,
+      responseMimeType: 'application/json',
+      ...thinkingPatch,
+    },
   };
 }
 
@@ -263,11 +277,12 @@ async function fetchWithTimeout(url, options, timeoutMs = AI_TIMEOUT_MS) {
 }
 
 async function callGeminiModel(apiKey, model, payload) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const cleanKey = (apiKey || '').trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
   const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(buildGeminiBody(payload)),
+    body: JSON.stringify(buildGeminiBody(payload, model)),
   });
 
   if (!res.ok) {
@@ -284,6 +299,70 @@ async function callGeminiModel(apiKey, model, payload) {
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   return { ...parseJsonResponse(rawText), modelUsed: model };
+}
+
+export async function testGeminiKey(rawKey) {
+  const cleanKey = (rawKey || '').trim();
+  if (!cleanKey) {
+    throw new Error('Paste a Gemini API key first.');
+  }
+
+  const modelsToPing = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
+  const results = [];
+
+  for (const model of modelsToPing) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+      generationConfig: {
+        maxOutputTokens: 16,
+        ...(model === 'gemini-4-hydrogen'
+          ? { thinkingConfig: { thinkingLevel: 'low' } }
+          : {}),
+      },
+    };
+
+    try {
+      const res = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      if (res.ok) {
+        results.push({
+          model,
+          ok: true,
+          status: res.status,
+          message: `Connected (HTTP ${res.status})`,
+        });
+        continue;
+      }
+
+      let code = '';
+      let msg = `HTTP ${res.status}`;
+      try {
+        const errJson = await res.json();
+        code = errJson?.error?.status || errJson?.error?.details?.[0]?.reason || '';
+        if (errJson?.error?.message) {
+          msg = `${res.status}${code ? ` ${code}` : ''}: ${errJson.error.message}`;
+        }
+      } catch {
+        // ignore JSON parse error
+      }
+      results.push({ model, ok: false, status: res.status, message: msg });
+    } catch (err) {
+      const isTimeout = err?.name === 'AbortError';
+      results.push({
+        model,
+        ok: false,
+        status: isTimeout ? 408 : 0,
+        message: isTimeout ? 'Timeout (15s)' : err?.message || 'Network error',
+      });
+    }
+  }
+
+  return results;
 }
 
 async function callOpenAICompatible({ url, apiKey, model, badge, payload, extraHeaders = {} }) {
