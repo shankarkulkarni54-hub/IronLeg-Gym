@@ -56,14 +56,14 @@ export default function BodyMapSVG({
     const trained = trainedOverride !== null ? trainedOverride : isTrained(muscle);
     if (isSelected(muscle)) return 'url(#activeMuscleGrad)';
     if (trained) return 'url(#trainedFiberGrad)';
-    return '#1B1F2A';
+    return '#142A27';
   };
 
   const getStroke = (muscle, trainedOverride = null) => {
     const trained = trainedOverride !== null ? trainedOverride : isTrained(muscle);
     if (isSelected(muscle)) return '#FDBA74';
     if (trained) return '#F97316';
-    return '#2D3343';
+    return '#264C46';
   };
 
   const handleTap = (muscle) => {
@@ -95,7 +95,7 @@ export default function BodyMapSVG({
     activeRunnerZone === zone ? 'url(#activeMuscleGrad)' : 'url(#trainedFiberGrad)';
 
   const renderBaseSilhouette = () => (
-    <g fill="#12151E" stroke="#2B3242" strokeWidth="1.2" strokeLinejoin="round">
+    <g fill="#12151E" stroke="#264C46" strokeWidth="1.2" strokeLinejoin="round">
       <path d="M120,14 C109,14 102,23 103,35 C103,44 110,52 120,52 C130,52 137,44 137,35 C138,23 131,14 120,14 Z" />
       <path d="M109,50 C108,58 100,63 83,68 C100,64 140,64 157,68 C140,63 132,58 131,50 Z" />
       <path d="M74,70 C90,64 150,64 166,70 C172,88 164,116 155,138 C149,154 152,172 158,192 C142,202 98,202 82,192 C88,172 91,154 85,138 C76,116 68,88 74,70 Z" />
@@ -109,18 +109,18 @@ export default function BodyMapSVG({
   return (
     <section
       aria-label={showCardioRunner ? 'Interactive Cardio Running Map' : 'Dual Front and Back Muscle Map'}
-      className="bg-gradient-to-b from-[#171A24] via-[#101218] to-[#090A0D] border-b border-white/[0.06] px-4 pt-3 pb-4"
+      className="bg-gradient-to-b from-[#122926] via-[#0C1B19] to-[#091514] border-b border-white/[0.06] px-4 pt-3 pb-4"
     >
       <div className="max-w-xl mx-auto space-y-3">
         {/* Top Full-Width Card: Dual Front & Back Muscle Maps OR Interactive Running Man */}
         <div className="surface-card rounded-3xl p-3.5">
           <div className="flex items-center justify-between gap-2 mb-2.5">
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-lg font-extrabold uppercase tracking-wide text-[#F5F5F7] leading-none">
+              <h2 className="font-display text-lg font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
                 {showCardioRunner ? 'Cardio Runner' : 'Muscle Map'}
               </h2>
               {(hasCardio || selectedMuscle === 'Cardio') && (
-                <div className="inline-flex items-center rounded-full bg-[#090A0D] border border-white/[0.08] p-0.5">
+                <div className="inline-flex items-center rounded-full bg-[#091514] border border-white/[0.08] p-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -131,8 +131,8 @@ export default function BodyMapSVG({
                     }}
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                       !showCardioRunner
-                        ? 'bg-white/10 text-[#F5F5F7]'
-                        : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+                        ? 'bg-white/10 text-[#F2FBF7]'
+                        : 'text-[#86A89E] hover:text-[#F2FBF7]'
                     }`}
                   >
                     {hasStrengthAndCardio ? 'All 3' : 'Anatomy'}
@@ -142,8 +142,8 @@ export default function BodyMapSVG({
                     onClick={() => setViewOverride('cardio')}
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
                       showCardioRunner
-                        ? 'bg-[#F97316] text-[#090A0D]'
-                        : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+                        ? 'bg-[#F97316] text-[#091514]'
+                        : 'text-[#86A89E] hover:text-[#F2FBF7]'
                     }`}
                   >
                     Runner
@@ -158,7 +158,7 @@ export default function BodyMapSVG({
                 onClick={() => setSprintMode((prev) => !prev)}
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider cursor-pointer active:scale-95 transition-all ${
                   sprintMode
-                    ? 'bg-[#F97316] text-[#090A0D] shadow-[0_0_14px_rgba(249,115,22,0.45)]'
+                    ? 'bg-[#F97316] text-[#091514] shadow-[0_0_14px_rgba(249,115,22,0.45)]'
                     : 'bg-orange-500/15 text-orange-300 border border-orange-500/35 hover:bg-orange-500/25'
                 }`}
               >
@@ -170,12 +170,12 @@ export default function BodyMapSVG({
                 {trainedMuscles.length} zone{trainedMuscles.length === 1 ? '' : 's'} active
               </span>
             ) : (
-              <span className="text-[11px] text-[#8A94A6]">Tap muscle to filter</span>
+              <span className="text-[11px] text-[#86A89E]">Tap muscle to filter</span>
             )}
           </div>
 
           {showCardioRunner ? (
-            <div className="bg-[#090A0D]/80 border border-white/[0.06] rounded-2xl p-3 flex flex-col items-center">
+            <div className="bg-[#091514]/80 border border-white/[0.06] rounded-2xl p-3 flex flex-col items-center">
               <svg
                 viewBox="0 0 280 185"
                 className="w-full max-w-[300px] h-44 sm:h-48 select-none overflow-visible"
@@ -200,7 +200,7 @@ export default function BodyMapSVG({
 
                 {/* Ambient Floor & Glow */}
                 <ellipse cx="145" cy="96" rx="86" ry="62" fill="url(#runnerGlow)" />
-                <line x1="20" y1="166" x2="260" y2="166" stroke="#2D3343" strokeWidth="1.5" strokeLinecap="round" />
+                <line x1="20" y1="166" x2="260" y2="166" stroke="#264C46" strokeWidth="1.5" strokeLinecap="round" />
                 <line
                   x1="36"
                   y1="172"
@@ -224,23 +224,23 @@ export default function BodyMapSVG({
                 {/* Animated Running Man Silhouette */}
                 <g className={sprintMode ? 'animate-runner-sprint' : 'animate-runner-stride'}>
                   {/* Base Athlete Silhouette */}
-                  <g fill="#151924" stroke="#2B3242" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+                  <g fill="#0F2220" stroke="#264C46" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
                     {/* Head */}
                     <circle cx="176" cy="30" r="11.5" />
                     {/* Back Arm */}
-                    <path d="M156,50 L127,66 L108,54" fill="none" stroke="#1E2433" strokeWidth="10" />
-                    <path d="M156,50 L127,66 L108,54" fill="none" stroke="#2B3242" strokeWidth="1.2" />
+                    <path d="M156,50 L127,66 L108,54" fill="none" stroke="#16302C" strokeWidth="10" />
+                    <path d="M156,50 L127,66 L108,54" fill="none" stroke="#264C46" strokeWidth="1.2" />
                     {/* Back Leg */}
-                    <path d="M132,96 L102,126 L74,154" fill="none" stroke="#181C28" strokeWidth="13" />
+                    <path d="M132,96 L102,126 L74,154" fill="none" stroke="#122825" strokeWidth="13" />
                     <path d="M74,154 L63,157" fill="none" stroke="#F97316" strokeWidth="4" />
                     {/* Torso */}
                     <path d="M150,44 C162,43 170,51 167,63 L150,96 C144,104 132,104 127,96 L138,54 C140,47 144,44 150,44 Z" />
                     {/* Front Leg */}
-                    <path d="M140,96 L176,112 L166,154" fill="none" stroke="#1E2433" strokeWidth="13" />
+                    <path d="M140,96 L176,112 L166,154" fill="none" stroke="#16302C" strokeWidth="13" />
                     <path d="M166,154 L179,157" fill="none" stroke="#F97316" strokeWidth="4" />
                     {/* Front Arm */}
-                    <path d="M162,53 L182,76 L205,63" fill="none" stroke="#222838" strokeWidth="10" />
-                    <path d="M162,53 L182,76 L205,63" fill="none" stroke="#353E52" strokeWidth="1.2" />
+                    <path d="M162,53 L182,76 L205,63" fill="none" stroke="#1A3833" strokeWidth="10" />
+                    <path d="M162,53 L182,76 L205,63" fill="none" stroke="#2E5B54" strokeWidth="1.2" />
                   </g>
 
                   {/* Interactive Zone: Quads & Glutes */}
@@ -313,7 +313,7 @@ export default function BodyMapSVG({
                       cy="58"
                       r="6"
                       fill={activeRunnerZone === 'cardio' ? '#FDBA74' : '#F97316'}
-                      stroke="#090A0D"
+                      stroke="#091514"
                       strokeWidth="1.4"
                     />
                   </g>
@@ -327,20 +327,20 @@ export default function BodyMapSVG({
                     <Activity className="w-3.5 h-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-[#F5F5F7] truncate">
+                    <div className="text-[11px] font-bold text-[#F2FBF7] truncate">
                       {runnerZoneMeta.label}
                     </div>
-                    <div className="text-[10px] text-[#8A94A6] truncate">
+                    <div className="text-[10px] text-[#86A89E] truncate">
                       {runnerZoneMeta.detail}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="px-2 py-1 rounded-lg bg-[#12141A] border border-white/[0.08] font-mono-nums text-[10px] font-bold text-[#F5F5F7]">
+                  <span className="px-2 py-1 rounded-lg bg-[#0F211F] border border-white/[0.08] font-mono-nums text-[10px] font-bold text-[#F2FBF7]">
                     {dayStats.cardioMinutes || 0} min
                   </span>
-                  <span className="px-2 py-1 rounded-lg bg-[#12141A] border border-white/[0.08] font-mono-nums text-[10px] font-bold text-[#F97316]">
+                  <span className="px-2 py-1 rounded-lg bg-[#0F211F] border border-white/[0.08] font-mono-nums text-[10px] font-bold text-[#F97316]">
                     {dayStats.cardioDistance || 0} km
                   </span>
                 </div>
@@ -357,8 +357,8 @@ export default function BodyMapSVG({
                       onClick={() => setActiveRunnerZone(key)}
                       className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[#F97316] text-[#090A0D]'
-                          : 'bg-white/[0.04] text-[#8A94A6] hover:text-[#F5F5F7]'
+                          ? 'bg-[#F97316] text-[#091514]'
+                          : 'bg-white/[0.04] text-[#86A89E] hover:text-[#F2FBF7]'
                       }`}
                     >
                       {meta.label}
@@ -370,8 +370,8 @@ export default function BodyMapSVG({
           ) : (
             <div className={`grid ${showThreeHumans ? 'grid-cols-3 gap-2' : 'grid-cols-2 gap-2.5'}`}>
               {/* FRONT Figure */}
-              <div className="bg-[#090A0D]/80 border border-white/[0.06] rounded-2xl py-2 px-1 flex flex-col items-center">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#8A94A6] mb-1">
+              <div className="bg-[#091514]/80 border border-white/[0.06] rounded-2xl py-2 px-1 flex flex-col items-center">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#86A89E] mb-1">
                   Front
                 </span>
                 <svg
@@ -411,8 +411,8 @@ export default function BodyMapSVG({
               </div>
 
               {/* BACK Figure */}
-              <div className="bg-[#090A0D]/80 border border-white/[0.06] rounded-2xl py-2 px-1 flex flex-col items-center">
-                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#8A94A6] mb-1">
+              <div className="bg-[#091514]/80 border border-white/[0.06] rounded-2xl py-2 px-1 flex flex-col items-center">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#86A89E] mb-1">
                   Back
                 </span>
                 <svg
@@ -470,7 +470,7 @@ export default function BodyMapSVG({
                 <button
                   type="button"
                   onClick={() => setViewOverride('cardio')}
-                  className="bg-[#090A0D]/80 border border-orange-500/30 hover:border-[#F97316] rounded-2xl py-2 px-1 flex flex-col items-center justify-between cursor-pointer active:scale-[0.98] transition-all"
+                  className="bg-[#091514]/80 border border-orange-500/30 hover:border-[#F97316] rounded-2xl py-2 px-1 flex flex-col items-center justify-between cursor-pointer active:scale-[0.98] transition-all"
                   aria-label="Open Cardio Runner view"
                 >
                   <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#F97316] mb-1">
@@ -482,21 +482,21 @@ export default function BodyMapSVG({
                     role="img"
                     aria-label="Running man cardio indicator"
                   >
-                    <line x1="44" y1="166" x2="216" y2="166" stroke="#2D3343" strokeWidth="1.5" strokeLinecap="round" />
+                    <line x1="44" y1="166" x2="216" y2="166" stroke="#264C46" strokeWidth="1.5" strokeLinecap="round" />
                     <g className="animate-speed-streak">
                       <line x1="48" y1="62" x2="84" y2="62" stroke="#F97316" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.6" />
                       <line x1="42" y1="106" x2="78" y2="106" stroke="#FB923C" strokeWidth="1.8" strokeLinecap="round" strokeOpacity="0.5" />
                     </g>
                     <g className="animate-runner-stride">
-                      <g fill="#151924" stroke="#2B3242" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+                      <g fill="#0F2220" stroke="#264C46" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
                         <circle cx="164" cy="30" r="11" />
-                        <path d="M145,50 L118,66 L100,54" fill="none" stroke="#1E2433" strokeWidth="9.5" />
-                        <path d="M124,96 L96,126 L70,154" fill="none" stroke="#181C28" strokeWidth="12" />
+                        <path d="M145,50 L118,66 L100,54" fill="none" stroke="#16302C" strokeWidth="9.5" />
+                        <path d="M124,96 L96,126 L70,154" fill="none" stroke="#122825" strokeWidth="12" />
                         <path d="M70,154 L60,157" fill="none" stroke="#F97316" strokeWidth="4" />
                         <path d="M140,44 C151,43 159,51 156,63 L140,96 C134,104 124,104 119,96 L129,54 C131,47 135,44 140,44 Z" />
-                        <path d="M132,96 L166,112 L156,154" fill="none" stroke="#1E2433" strokeWidth="12" />
+                        <path d="M132,96 L166,112 L156,154" fill="none" stroke="#16302C" strokeWidth="12" />
                         <path d="M156,154 L168,157" fill="none" stroke="#F97316" strokeWidth="4" />
-                        <path d="M151,53 L170,76 L192,63" fill="none" stroke="#222838" strokeWidth="9.5" />
+                        <path d="M151,53 L170,76 L192,63" fill="none" stroke="#1A3833" strokeWidth="9.5" />
                       </g>
                       <path
                         d="M133,92 C145,93 160,99 167,108 C165,115 157,117 148,113 C137,109 129,102 133,92 Z"
@@ -505,10 +505,10 @@ export default function BodyMapSVG({
                         strokeWidth="1.2"
                       />
                       <circle cx="145" cy="58" r="10" fill="#F97316" fillOpacity="0.22" className="animate-cardio-pulse" />
-                      <circle cx="145" cy="58" r="5" fill="#F97316" stroke="#090A0D" strokeWidth="1.2" />
+                      <circle cx="145" cy="58" r="5" fill="#F97316" stroke="#091514" strokeWidth="1.2" />
                     </g>
                   </svg>
-                  <span className="font-mono-nums text-[9px] font-bold text-[#8A94A6]">
+                  <span className="font-mono-nums text-[9px] font-bold text-[#86A89E]">
                     {dayStats.cardioMinutes > 0 ? `${dayStats.cardioMinutes}m` : 'Cardio'}
                   </span>
                 </button>
@@ -520,30 +520,30 @@ export default function BodyMapSVG({
         {/* 3 Compact Stat Tiles Directly Below Dual Muscle Map */}
         <div className="grid grid-cols-3 gap-2">
           <div className="surface-card rounded-2xl px-3 py-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A94A6]">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#86A89E]">
               Daily Volume
             </div>
-            <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#F5F5F7] leading-none mt-1 tabular-nums whitespace-nowrap">
+            <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#F2FBF7] leading-none mt-1 tabular-nums whitespace-nowrap">
               {dayStats.volume.toLocaleString()}
-              <span className="font-mono-nums text-[10px] font-semibold text-[#8A94A6] ml-1">kg</span>
+              <span className="font-mono-nums text-[10px] font-semibold text-[#86A89E] ml-1">kg</span>
             </div>
           </div>
           <div className="surface-card rounded-2xl px-3 py-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A94A6]">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#86A89E]">
               Sets
             </div>
-            <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#F5F5F7] leading-none mt-1 tabular-nums">
+            <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#F2FBF7] leading-none mt-1 tabular-nums">
               {dayStats.sets}
             </div>
           </div>
           <div className="surface-card rounded-2xl px-3 py-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#8A94A6] flex items-center gap-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#86A89E] flex items-center gap-1">
               <Flame className="w-3 h-3 text-[#F97316] shrink-0" />
               Est. Burn
             </div>
             <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#F97316] leading-none mt-1 tabular-nums whitespace-nowrap">
               ~{dayStats.estCalories}
-              <span className="font-mono-nums text-[10px] font-semibold text-[#8A94A6] ml-0.5">kcal</span>
+              <span className="font-mono-nums text-[10px] font-semibold text-[#86A89E] ml-0.5">kcal</span>
             </div>
           </div>
         </div>
@@ -552,7 +552,7 @@ export default function BodyMapSVG({
         <button
           type="button"
           onClick={onOpenAddExercise}
-          className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-xs uppercase tracking-wider cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-athletic flex items-center justify-center gap-1.5"
+          className="w-full h-11 rounded-full bg-[#10B981] hover:bg-[#34D399] text-[#061210] font-extrabold text-xs uppercase tracking-wider cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-athletic flex items-center justify-center gap-1.5 shadow-[0_4px_16px_rgba(16,185,129,0.22)]"
         >
           <Plus className="w-4 h-4 stroke-[2.5]" />
           Add Lift
@@ -568,8 +568,8 @@ export default function BodyMapSVG({
             }}
             className={`px-3.5 h-8 rounded-full text-[11px] font-bold uppercase tracking-wider shrink-0 cursor-pointer transition-colors ${
               !selectedMuscle
-                ? 'bg-[#F5F5F7] text-[#090A0D]'
-                : 'bg-white/[0.04] text-[#8A94A6] hover:text-[#F5F5F7]'
+                ? 'bg-[#F2FBF7] text-[#091514]'
+                : 'bg-white/[0.04] text-[#86A89E] hover:text-[#F2FBF7]'
             }`}
           >
             All
@@ -584,10 +584,10 @@ export default function BodyMapSVG({
                 onClick={() => handleTap(m)}
                 className={`px-3.5 h-8 rounded-full text-[11px] font-bold shrink-0 flex items-center gap-1.5 cursor-pointer transition-colors ${
                   active
-                    ? 'bg-[#F97316] text-[#090A0D]'
+                    ? 'bg-[#F97316] text-[#091514]'
                     : trained
                       ? 'bg-orange-500/15 text-orange-300 border border-orange-500/35'
-                      : 'bg-white/[0.04] text-[#8A94A6] hover:text-[#F5F5F7]'
+                      : 'bg-white/[0.04] text-[#86A89E] hover:text-[#F2FBF7]'
                 }`}
               >
                 {trained && !active && (

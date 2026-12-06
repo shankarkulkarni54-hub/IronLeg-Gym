@@ -40,25 +40,25 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
   };
 
   return (
-    <div className="bg-[#12141A] border-b border-white/[0.08] px-3.5 py-2.5">
+    <div className="bg-[#0F211F] border-b border-white/[0.08] px-3.5 py-2.5">
       <div className="max-w-xl mx-auto">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => onSelectDate(addDays(selectedDate, -7))}
-              className="w-8 h-8 rounded-lg bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#8A94A6] hover:text-[#F5F5F7] cursor-pointer"
+              className="w-8 h-8 rounded-lg bg-[#091514] border border-white/10 flex items-center justify-center text-[#86A89E] hover:text-[#F2FBF7] cursor-pointer active:scale-95 transition-[transform,color] duration-150 ease-athletic"
               aria-label="Previous week"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F5F5F7] px-1">
+            <span className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F2FBF7] px-1">
               {formatReadableDate(selectedDate)}
             </span>
             <button
               type="button"
               onClick={() => onSelectDate(addDays(selectedDate, 7))}
-              className="w-8 h-8 rounded-lg bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#8A94A6] hover:text-[#F5F5F7] cursor-pointer"
+              className="w-8 h-8 rounded-lg bg-[#091514] border border-white/10 flex items-center justify-center text-[#86A89E] hover:text-[#F2FBF7] cursor-pointer active:scale-95 transition-[transform,color] duration-150 ease-athletic"
               aria-label="Next week"
             >
               <ChevronRight className="w-4 h-4" />
@@ -80,8 +80,8 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
               onClick={() => setShowCalendar((s) => !s)}
               className={`w-8 h-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showCalendar
-                  ? 'bg-[#F97316] text-[#090A0D] border-[#F97316]'
-                  : 'bg-[#090A0D] border-white/10 text-[#8A94A6] hover:text-[#F5F5F7]'
+                  ? 'bg-[#F97316] text-[#091514] border-[#F97316]'
+                  : 'bg-[#091514] border-white/10 text-[#86A89E] hover:text-[#F2FBF7]'
               }`}
               aria-label="Toggle full calendar"
             >
@@ -102,15 +102,15 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
                 onClick={() => onSelectDate(d.dateStr)}
                 className={`py-2 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ease-athletic active:scale-95 ${
                   isSelected
-                    ? 'bg-[#F97316] text-[#090A0D] font-extrabold'
+                    ? 'bg-[#F97316] text-[#091514] font-extrabold'
                     : isToday
-                      ? 'bg-[#181B23] border border-orange-500/45 text-orange-300'
-                      : 'bg-[#090A0D]/80 border border-white/[0.07] text-[#8A94A6] hover:text-[#F5F5F7]'
+                      ? 'bg-[#152C29] border border-orange-500/45 text-orange-300'
+                      : 'bg-[#091514]/80 border border-white/[0.07] text-[#86A89E] hover:text-[#F2FBF7]'
                 }`}
               >
                 <span
                   className={`text-[10px] uppercase tracking-wider ${
-                    isSelected ? 'text-[#090A0D] font-extrabold' : 'text-[#8A94A6]'
+                    isSelected ? 'text-[#091514] font-extrabold' : 'text-[#86A89E]'
                   }`}
                 >
                   {d.dayShort}
@@ -120,7 +120,7 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
                   className={`w-1.5 h-1.5 rounded-full ${
                     hasWorkout
                       ? isSelected
-                        ? 'bg-[#090A0D]'
+                        ? 'bg-[#091514]'
                         : 'bg-emerald-400'
                       : 'bg-transparent'
                   }`}
@@ -131,16 +131,16 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
         </div>
 
         {showCalendar && (
-          <div className="mt-3 p-3 rounded-2xl bg-[#090A0D] border border-white/10">
+          <div className="mt-3 p-3 rounded-2xl bg-[#091514] border border-white/10">
             <div className="flex items-center justify-between mb-2.5">
               <button
                 type="button"
                 onClick={prevMonth}
-                className="w-8 h-8 rounded-lg bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F5F5F7] cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#152C29] border border-white/10 flex items-center justify-center text-[#F2FBF7] cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="font-display text-base font-bold text-[#F5F5F7] uppercase tracking-wider">
+              <span className="font-display text-base font-bold text-[#F2FBF7] uppercase tracking-wider">
                 {new Date(calYear, calMonth).toLocaleDateString('en-US', {
                   month: 'long',
                   year: 'numeric',
@@ -149,13 +149,13 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
               <button
                 type="button"
                 onClick={nextMonth}
-                className="w-8 h-8 rounded-lg bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F5F5F7] cursor-pointer"
+                className="w-8 h-8 rounded-lg bg-[#152C29] border border-white/10 flex items-center justify-center text-[#F2FBF7] cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#8A94A6] mb-1">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#86A89E] mb-1">
               {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((lbl, idx) => (
                 <div key={idx}>{lbl}</div>
               ))}
@@ -180,10 +180,10 @@ export default function DateStrip({ selectedDate, onSelectDate, logsByDate }) {
                     }}
                     className={`h-9 rounded-lg text-xs font-bold font-mono-nums flex flex-col items-center justify-center cursor-pointer ${
                       isSelected
-                        ? 'bg-[#F97316] text-[#090A0D]'
+                        ? 'bg-[#F97316] text-[#091514]'
                         : hasWorkout
                           ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                          : 'text-[#8A94A6] hover:bg-[#181B23]'
+                          : 'text-[#86A89E] hover:bg-[#152C29]'
                     }`}
                   >
                     {dayNum}

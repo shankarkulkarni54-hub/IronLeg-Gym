@@ -21,6 +21,7 @@ import {
   syncWorkoutEntryToSupabase,
   deleteWorkoutEntryFromSupabase,
   syncCustomExerciseToSupabase,
+  deleteCustomExerciseFromSupabase,
   pushAllLocalToSupabase,
   pullFromSupabase,
   dedupeDayEntries,
@@ -65,10 +66,25 @@ export default function App() {
     Boolean(loadLocalGeminiKey())
   );
 
-  const allExercises = useMemo(
-    () => [...customExercises, ...DEFAULT_EXERCISES],
-    [customExercises]
-  );
+  const normalizeExerciseKey = (name) =>
+    String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, ' ');
+
+  const allExercises = useMemo(() => {
+    const seenIds = new Set();
+    const seenNames = new Set();
+    const result = [];
+    for (const ex of [...customExercises, ...DEFAULT_EXERCISES]) {
+      const key = normalizeExerciseKey(ex?.name);
+      if (!key || seenIds.has(ex.id) || seenNames.has(key)) continue;
+      seenIds.add(ex.id);
+      seenNames.add(key);
+      result.push(ex);
+    }
+    return result;
+  }, [customExercises]);
 
   const recentExerciseNames = useMemo(() => {
     const names = new Set();
@@ -220,12 +236,13 @@ export default function App() {
       setCustomExercises((prev) => {
         const existingIds = new Set(prev.map((c) => c.id));
         const existingNames = new Set(
-          prev.map((c) => (c.name || '').trim().toLowerCase())
+          prev.map((c) => normalizeExerciseKey(c.name))
         );
         const merged = [...prev];
         for (const c of remote.customExercises) {
           const cName = (c.exercise_name || c.name || '').trim();
-          if (!existingIds.has(c.id) && !existingNames.has(cName.toLowerCase())) {
+          const cKey = normalizeExerciseKey(cName);
+          if (!existingIds.has(c.id) && !existingNames.has(cKey)) {
             merged.push({
               id: c.id,
               name: cName,
@@ -236,7 +253,7 @@ export default function App() {
               createdAt: c.created_at,
             });
             existingIds.add(c.id);
-            existingNames.add(cName.toLowerCase());
+            existingNames.add(cKey);
           }
         }
         return merged;
@@ -465,8 +482,20 @@ export default function App() {
   };
 
   const handleAddCustomExercise = (ex) => {
-    setCustomExercises((prev) => [ex, ...prev]);
+    const key = normalizeExerciseKey(ex?.name);
+    if (!key) return;
+    setCustomExercises((prev) => {
+      if (prev.some((c) => normalizeExerciseKey(c.name) === key)) {
+        return prev;
+      }
+      return [ex, ...prev];
+    });
     syncCustomExerciseToSupabase(ex);
+  };
+
+  const handleDeleteCustomExercise = (exerciseId) => {
+    setCustomExercises((prev) => prev.filter((c) => c.id !== exerciseId));
+    deleteCustomExerciseFromSupabase(exerciseId);
   };
 
   const handleLoadAIPlan = (suggestedExercises = []) => {
@@ -579,11 +608,11 @@ export default function App() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="min-h-screen bg-[#090A0D] text-[#F5F5F7] flex flex-col"
+      className="min-h-screen bg-[#091514] text-[#F2FBF7] flex flex-col"
     >
       {(pullDistance > 10 || isRefreshing) && (
         <div
-          className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] bg-[#090A0D] overflow-hidden transition-all"
+          className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] bg-[#091514] overflow-hidden transition-all"
           style={{ height: isRefreshing ? 40 : Math.min(48, pullDistance) }}
         >
           <RefreshCw
@@ -599,14 +628,14 @@ export default function App() {
         </div>
       )}
       {/* Top App Bar */}
-      <header className="sticky top-0 z-30 bg-[#090A0D]/92 backdrop-blur-md border-b border-white/[0.08] px-3.5 py-3">
+      <header className="sticky top-0 z-30 bg-[#091514]/92 backdrop-blur-md border-b border-white/[0.08] px-3.5 py-3">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#F97316] flex items-center justify-center shrink-0">
-              <Dumbbell className="w-5 h-5 text-[#090A0D] stroke-[2.5]" />
+              <Dumbbell className="w-5 h-5 text-[#091514] stroke-[2.5]" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-extrabold uppercase tracking-wider text-[#F5F5F7] leading-none">
+              <h1 className="font-display text-2xl font-extrabold uppercase tracking-wider text-[#F2FBF7] leading-none">
                 IRONLEG
               </h1>
               <button
@@ -622,7 +651,7 @@ export default function App() {
                 }`}
               >
                 {syncState === 'offline' ? (
-                  <CloudOff className="w-3 h-3 text-[#8A94A6]" />
+                  <CloudOff className="w-3 h-3 text-[#86A89E]" />
                 ) : (
                   <Cloud
                     className={`w-3 h-3 ${
@@ -636,7 +665,7 @@ export default function App() {
                       ? 'text-rose-400 underline decoration-dotted'
                       : syncState === 'synced'
                         ? 'text-emerald-400'
-                        : 'text-[#8A94A6]'
+                        : 'text-[#86A89E]'
                   }`}
                 >
                   {syncState === 'offline'
@@ -661,7 +690,7 @@ export default function App() {
               className={`h-9 px-3 rounded-full border flex items-center gap-1.5 text-xs font-bold cursor-pointer active:scale-95 transition-colors ${
                 syncState === 'error'
                   ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                  : 'bg-[#12141A] border-white/10 text-[#F5F5F7] hover:border-orange-500/45'
+                  : 'bg-[#0F211F] border-white/10 text-[#F2FBF7] hover:border-orange-500/45'
               } disabled:opacity-60`}
               title="Push local data to Supabase and pull cloud data"
             >
@@ -675,13 +704,13 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowAISettings(true)}
-              className="w-9 h-9 rounded-full bg-[#12141A] border border-white/10 text-[#F5F5F7] hover:border-orange-500/45 flex items-center justify-center cursor-pointer active:scale-95 relative"
+              className="w-9 h-9 rounded-full bg-[#0F211F] border border-white/10 text-[#F2FBF7] hover:border-orange-500/45 flex items-center justify-center cursor-pointer active:scale-95 relative"
               title="AI Settings (Gemini API Key)"
               aria-label="AI Settings"
             >
               <KeyRound className="w-4 h-4 text-[#F97316]" />
               {hasLocalAIKey && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#090A0D] absolute top-1 right-1" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#091514] absolute top-1 right-1" />
               )}
             </button>
           </div>
@@ -724,7 +753,7 @@ export default function App() {
                         <div className="font-display text-lg font-extrabold uppercase tracking-wide text-emerald-300 leading-none">
                           Session Completed
                         </div>
-                        <p className="text-[11px] text-[#8A94A6] mt-0.5 truncate">
+                        <p className="text-[11px] text-[#86A89E] mt-0.5 truncate">
                           {currentDayEntries.length} exercises • {dayStats.sets} sets • {dayStats.volume.toLocaleString()} kg
                         </p>
                       </div>
@@ -732,7 +761,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleToggleCompleteWorkout}
-                      className="h-9 px-3 rounded-full bg-[#090A0D] border border-white/10 text-xs font-bold text-[#F5F5F7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
+                      className="h-9 px-3 rounded-full bg-[#091514] border border-white/10 text-xs font-bold text-[#F2FBF7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
                     >
                       <Undo2 className="w-3.5 h-3.5" />
                       Undo
@@ -756,10 +785,10 @@ export default function App() {
               <div className="max-w-xl mx-auto px-4 pt-4 space-y-3">
                 {visibleEntries.length > 0 && (
                   <div className="flex items-center justify-between">
-                    <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F5F5F7]">
+                    <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F2FBF7]">
                       {muscleFilter ? `${muscleFilter} Log` : 'Workout Log'}
                     </h2>
-                    <span className="font-mono-nums text-xs font-semibold text-[#8A94A6]">
+                    <span className="font-mono-nums text-xs font-semibold text-[#86A89E]">
                       {visibleEntries.length} lift{visibleEntries.length === 1 ? '' : 's'}
                     </span>
                   </div>
@@ -767,14 +796,14 @@ export default function App() {
 
                 {visibleEntries.length === 0 ? (
                   <div className="border border-dashed border-white/10 rounded-3xl p-8 text-center space-y-3">
-                    <Dumbbell className="w-10 h-10 text-[#8A94A6] mx-auto" />
+                    <Dumbbell className="w-10 h-10 text-[#86A89E] mx-auto" />
                     <div>
-                      <p className="text-sm font-bold text-[#F5F5F7]">
+                      <p className="text-sm font-bold text-[#F2FBF7]">
                         {muscleFilter
                           ? `No ${muscleFilter} exercises logged today`
                           : 'No exercises logged for this day'}
                       </p>
-                      <p className="text-xs text-[#8A94A6] mt-1">
+                      <p className="text-xs text-[#86A89E] mt-1">
                         Tap "+ Add Lift" above or open the Coach tab for an AI plan.
                       </p>
                     </div>
@@ -782,7 +811,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setMuscleFilter(null)}
-                        className="px-4 h-10 rounded-full bg-white/[0.06] border border-white/10 text-[#F5F5F7] text-xs font-semibold cursor-pointer"
+                        className="px-4 h-10 rounded-full bg-white/[0.06] border border-white/10 text-[#F2FBF7] text-xs font-semibold cursor-pointer"
                       >
                         Show All Zones
                       </button>
@@ -811,7 +840,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleToggleCompleteWorkout}
-                      className="w-full h-13 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#090A0D] font-display text-xl font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-athletic shadow-lg shadow-emerald-500/20"
+                      className="w-full h-13 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-display text-xl font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-athletic shadow-lg shadow-emerald-500/20"
                     >
                       <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
                       Complete Workout
@@ -853,6 +882,7 @@ export default function App() {
             embedded
             onSelectExercise={handleAddExerciseToDay}
             onAddCustomExercise={handleAddCustomExercise}
+            onDeleteCustomExercise={handleDeleteCustomExercise}
             onOpenAISettings={() => setShowAISettings(true)}
           />
         )}
@@ -861,7 +891,7 @@ export default function App() {
       {/* Floating Glass Pill Bottom Navigation Dock */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-full bg-[#161922]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-1.5 py-1.5"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-full bg-[#132825]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-1.5 py-1.5"
       >
         <div className="grid grid-cols-4 gap-1">
           <button
@@ -870,10 +900,10 @@ export default function App() {
               setShowExercisePicker(false);
               setActiveTab('log');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'log' && !showExercisePicker
-                ? 'bg-[#F97316] text-[#090A0D]'
-                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
+                : 'text-[#86A89E] hover:text-[#F2FBF7]'
             }`}
           >
             <Dumbbell className="w-4 h-4" />
@@ -885,10 +915,10 @@ export default function App() {
               setShowExercisePicker(false);
               setActiveTab('coach');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'coach' && !showExercisePicker
-                ? 'bg-[#F97316] text-[#090A0D]'
-                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
+                : 'text-[#86A89E] hover:text-[#F2FBF7]'
             }`}
           >
             <Sparkles className="w-4 h-4" />
@@ -900,10 +930,10 @@ export default function App() {
               setShowExercisePicker(false);
               setActiveTab('history');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'history' && !showExercisePicker
-                ? 'bg-[#F97316] text-[#090A0D]'
-                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
+                : 'text-[#86A89E] hover:text-[#F2FBF7]'
             }`}
           >
             <CalendarDays className="w-4 h-4" />
@@ -915,10 +945,10 @@ export default function App() {
               setShowExercisePicker(false);
               setActiveTab('lifts');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
+            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'lifts' || showExercisePicker
-                ? 'bg-[#F97316] text-[#090A0D]'
-                : 'text-[#8A94A6] hover:text-[#F5F5F7]'
+                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
+                : 'text-[#86A89E] hover:text-[#F2FBF7]'
             }`}
           >
             <BookOpen className="w-4 h-4" />
@@ -935,6 +965,7 @@ export default function App() {
           initialMuscle={muscleFilter}
           onSelectExercise={handleAddExerciseToDay}
           onAddCustomExercise={handleAddCustomExercise}
+          onDeleteCustomExercise={handleDeleteCustomExercise}
           onOpenAISettings={() => setShowAISettings(true)}
           onClose={() => setShowExercisePicker(false)}
         />

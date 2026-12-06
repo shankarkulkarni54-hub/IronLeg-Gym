@@ -93,10 +93,10 @@ export default function AICoachCard({
             <Sparkles className="w-4 h-4 text-[#F97316]" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display text-base font-extrabold uppercase tracking-wide text-[#F5F5F7] leading-none">
+            <h3 className="font-display text-base font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
               AI Coach: Today’s Suggestion
             </h3>
-            <p className="text-[11px] text-[#8A94A6] mt-0.5 truncate">
+            <p className="text-[11px] text-[#86A89E] mt-0.5 truncate">
               {readyMuscles.length > 0
                 ? `Rested: ${readyMuscles.slice(0, 4).join(', ')}`
                 : 'All muscle groups trained recently'}
@@ -108,7 +108,7 @@ export default function AICoachCard({
           type="button"
           onClick={handleGenerate}
           disabled={loading}
-          className="h-9 px-3.5 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-[transform,background-color] duration-150"
+          className="h-9 px-3.5 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-[transform,background-color] duration-150"
         >
           {loading ? (
             <>
@@ -130,8 +130,8 @@ export default function AICoachCard({
       </div>
 
       {/* Exercise Count Selector */}
-      <div className="flex items-center justify-between gap-2 bg-[#090A0D] border border-white/[0.08] rounded-xl px-3 py-2">
-        <span className="text-[11px] font-bold text-[#8A94A6] uppercase tracking-wider shrink-0">
+      <div className="flex items-center justify-between gap-2 bg-[#091514] border border-white/[0.08] rounded-xl px-3 py-2">
+        <span className="text-[11px] font-bold text-[#86A89E] uppercase tracking-wider shrink-0">
           How many lifts?
         </span>
         <div className="flex items-center gap-1">
@@ -142,8 +142,8 @@ export default function AICoachCard({
               onClick={() => setExerciseCount(count)}
               className={`w-8 h-8 rounded-lg font-mono-nums text-xs font-bold cursor-pointer transition-colors ${
                 exerciseCount === count
-                  ? 'bg-[#F97316] text-[#090A0D]'
-                  : 'bg-[#181B23] text-[#8A94A6] hover:text-[#F5F5F7]'
+                  ? 'bg-[#F97316] text-[#091514]'
+                  : 'bg-[#152C29] text-[#86A89E] hover:text-[#F2FBF7]'
               }`}
             >
               {count}
@@ -165,7 +165,7 @@ export default function AICoachCard({
         {recentMuscles.map((r) => (
           <span
             key={r.muscle}
-            className="px-2.5 py-1 rounded-full bg-[#090A0D] border border-white/[0.08] text-[#8A94A6] text-[10px] font-semibold shrink-0"
+            className="px-2.5 py-1 rounded-full bg-[#091514] border border-white/[0.08] text-[#86A89E] text-[10px] font-semibold shrink-0"
           >
             {r.muscle} • {r.daysSince === 0 ? 'Today' : `${r.daysSince}d ago`}
           </span>
@@ -196,13 +196,13 @@ export default function AICoachCard({
                 {plan.focusTitle || 'Recommended Session'}
               </span>
               {plan.modelUsed && (
-                <span className="font-mono-nums text-[9px] text-[#8A94A6]">
+                <span className="font-mono-nums text-[9px] text-[#86A89E]">
                   {plan.modelUsed}
                 </span>
               )}
             </div>
             {plan.rationale && (
-              <p className="text-xs text-[#8A94A6] mt-0.5 leading-snug">
+              <p className="text-xs text-[#86A89E] mt-0.5 leading-snug">
                 {plan.rationale}
               </p>
             )}
@@ -212,13 +212,13 @@ export default function AICoachCard({
             {plan.exercises.map((ex, idx) => (
               <div
                 key={`${ex.name}-${idx}`}
-                className="px-3 py-2 rounded-xl bg-[#090A0D] border border-white/[0.07] flex items-center justify-between gap-2"
+                className="px-3 py-2 rounded-xl bg-[#091514] border border-white/[0.07] flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#F5F5F7] truncate">
+                  <div className="text-xs font-bold text-[#F2FBF7] truncate">
                     {ex.name}
                   </div>
-                  <div className="text-[10px] text-[#8A94A6]">
+                  <div className="text-[10px] text-[#86A89E]">
                     {ex.muscleGroup} • {ex.equipment}
                   </div>
                 </div>
@@ -236,7 +236,7 @@ export default function AICoachCard({
               onLoadPlan(plan.exercises);
               setPlan(null);
             }}
-            className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#090A0D] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150"
+            className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150"
           >
             <ArrowDownToLine className="w-4 h-4" />
             Load Into Today’s Log

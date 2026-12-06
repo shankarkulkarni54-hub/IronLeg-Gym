@@ -11,6 +11,7 @@ import {
   Camera,
   Loader2,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { MUSCLE_GROUPS, EQUIPMENT_TYPES, TRACKING_TYPES } from '../data/exercises';
 import { generateId } from '../utils/workoutMath';
@@ -31,6 +32,7 @@ export default function ExercisePickerModal({
   embedded = false,
   onSelectExercise,
   onAddCustomExercise,
+  onDeleteCustomExercise,
   onOpenAISettings,
   onClose,
 }) {
@@ -44,8 +46,11 @@ export default function ExercisePickerModal({
   const [customEquipment, setCustomEquipment] = useState('Barbell');
   const [customTracking, setCustomTracking] = useState('weight_reps');
 
-  // Camera Scanner State
+  // Camera & Description Scanner State
   const cameraInputRef = useRef(null);
+  const [showScannerPanel, setShowScannerPanel] = useState(false);
+  const [scanDescription, setScanDescription] = useState('');
+  const [scanImageData, setScanImageData] = useState(null); // { base64, mimeType, previewUrl }
   const [scanLoading, setScanLoading] = useState(false);
   const [scanError, setScanError] = useState('');
   const [scanResult, setScanResult] = useState(null);
@@ -81,6 +86,43 @@ export default function ExercisePickerModal({
     onSelectExercise(newEx);
   };
 
+  const runAIScan = async ({ imageData = scanImageData, description = scanDescription } = {}) => {
+    const trimmedDesc = description.trim();
+    if (!imageData?.base64 && !trimmedDesc) {
+      setScanError('Snap a photo or describe how you plan to use the equipment.');
+      return;
+    }
+
+    setScanLoading(true);
+    setScanError('');
+    setScanResult(null);
+
+    try {
+      const knownSet = new Set([
+        ...exercises.map((ex) => ex.name),
+        ...recentExerciseNames,
+      ]);
+
+      const res = await callIronLegAI({
+        action: 'scan',
+        ...(imageData?.base64
+          ? { imageBase64: imageData.base64, mimeType: imageData.mimeType }
+          : {}),
+        ...(trimmedDesc ? { userDescription: trimmedDesc } : {}),
+        knownExerciseNames: Array.from(knownSet).slice(0, 120),
+      });
+
+      const primaryName =
+        res.matchedExistingName || res.exerciseName || 'Detected Exercise';
+      setScanResult(res);
+      setSelectedScanName(primaryName);
+    } catch (err) {
+      setScanError(err?.message || 'Could not identify exercise.');
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
   const handleCameraSelected = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -91,34 +133,23 @@ export default function ExercisePickerModal({
     setScanResult(null);
 
     try {
-      const { base64, mimeType, previewUrl } = await compressImageToBase64(
-        file,
-        800,
-        0.8
-      );
-      setScanPreview(previewUrl);
-
-      const knownSet = new Set([
-        ...exercises.map((ex) => ex.name),
-        ...recentExerciseNames,
-      ]);
-
-      const res = await callIronLegAI({
-        action: 'scan',
-        imageBase64: base64,
-        mimeType,
-        knownExerciseNames: Array.from(knownSet).slice(0, 120),
-      });
-
-      const primaryName =
-        res.matchedExistingName || res.exerciseName || 'Detected Exercise';
-      setScanResult(res);
-      setSelectedScanName(primaryName);
+      const compressed = await compressImageToBase64(file, 800, 0.8);
+      setScanImageData(compressed);
+      setScanPreview(compressed.previewUrl);
+      await runAIScan({ imageData: compressed, description: scanDescription });
     } catch (err) {
-      setScanError(err?.message || 'Could not identify exercise from photo.');
-    } finally {
+      setScanError(err?.message || 'Could not process photo.');
       setScanLoading(false);
     }
+  };
+
+  const resetScanner = () => {
+    setScanResult(null);
+    setScanPreview('');
+    setScanImageData(null);
+    setScanError('');
+    setScanDescription('');
+    setShowScannerPanel(false);
   };
 
   const handleAddScannedExercise = () => {
@@ -131,8 +162,7 @@ export default function ExercisePickerModal({
     );
 
     if (existing) {
-      setScanResult(null);
-      setScanPreview('');
+      resetScanner();
       onSelectExercise(existing);
       return;
     }
@@ -151,8 +181,7 @@ export default function ExercisePickerModal({
       createdAt: new Date().toISOString(),
     };
     onAddCustomExercise(newEx);
-    setScanResult(null);
-    setScanPreview('');
+    resetScanner();
     onSelectExercise(newEx);
   };
 
@@ -160,16 +189,16 @@ export default function ExercisePickerModal({
     <div
       className={
         embedded
-          ? 'flex flex-col bg-[#090A0D] min-h-[calc(100vh-140px)] pb-24 max-w-xl mx-auto w-full'
-          : 'fixed inset-0 z-20 flex flex-col bg-[#090A0D] pb-24'
+          ? 'flex flex-col bg-[#091514] min-h-[calc(100vh-140px)] pb-24 max-w-xl mx-auto w-full'
+          : 'fixed inset-0 z-20 flex flex-col bg-[#091514] pb-24'
       }
     >
-      <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08] bg-[#12141A]">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08] bg-[#0F211F]">
         <div>
-          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-[#F5F5F7] leading-none">
+          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
             {showCustomForm ? 'New Custom Lift' : 'Exercise Library'}
           </h2>
-          <p className="text-xs text-[#8A94A6] font-mono-nums mt-0.5">
+          <p className="text-xs text-[#86A89E] font-mono-nums mt-0.5">
             {showCustomForm
               ? 'Add a movement to your personal library'
               : `${filtered.length} of ${exercises.length} movements`}
@@ -180,7 +209,7 @@ export default function ExercisePickerModal({
             <button
               type="button"
               onClick={() => setShowCustomForm(true)}
-              className="flex items-center gap-1.5 px-3 h-10 rounded-xl bg-[#F97316] text-[#090A0D] text-xs font-extrabold uppercase tracking-wider cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-3 h-10 rounded-xl bg-[#F97316] text-[#091514] text-xs font-extrabold uppercase tracking-wider cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4" />
               Custom
@@ -190,7 +219,7 @@ export default function ExercisePickerModal({
             <button
               type="button"
               onClick={showCustomForm ? () => setShowCustomForm(false) : onClose}
-              className="w-10 h-10 rounded-xl bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F5F5F7] cursor-pointer"
+              className="w-10 h-10 rounded-xl bg-[#152C29] border border-white/10 flex items-center justify-center text-[#F2FBF7] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -201,7 +230,7 @@ export default function ExercisePickerModal({
       {showCustomForm ? (
         <form onSubmit={handleCreateCustom} className="flex-1 overflow-y-auto p-4 space-y-5 max-w-lg mx-auto w-full">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#8A94A6] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
               Exercise Name
             </label>
             <input
@@ -211,12 +240,12 @@ export default function ExercisePickerModal({
               placeholder="e.g., Landmine Press"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
-              className="w-full h-12 px-4 rounded-xl bg-[#12141A] border border-white/10 text-[#F5F5F7] placeholder-[#8A94A6]/60 focus:outline-none focus:border-[#F97316]"
+              className="w-full h-12 px-4 rounded-xl bg-[#0F211F] border border-white/10 text-[#F2FBF7] placeholder-[#86A89E]/60 focus:outline-none focus:border-[#F97316]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#8A94A6] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
               Muscle Group
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -228,7 +257,7 @@ export default function ExercisePickerModal({
                   className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
                     customMuscle === m
                       ? 'bg-orange-500/20 border-[#F97316] text-orange-300'
-                      : 'bg-[#12141A] border-white/10 text-[#8A94A6]'
+                      : 'bg-[#0F211F] border-white/10 text-[#86A89E]'
                   }`}
                 >
                   {m}
@@ -238,7 +267,7 @@ export default function ExercisePickerModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#8A94A6] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
               Equipment
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -250,7 +279,7 @@ export default function ExercisePickerModal({
                   className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
                     customEquipment === eq
                       ? 'bg-orange-500/20 border-[#F97316] text-orange-300'
-                      : 'bg-[#12141A] border-white/10 text-[#8A94A6]'
+                      : 'bg-[#0F211F] border-white/10 text-[#86A89E]'
                   }`}
                 >
                   {eq}
@@ -260,7 +289,7 @@ export default function ExercisePickerModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#8A94A6] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
               Tracking Type
             </label>
             <div className="space-y-2">
@@ -272,11 +301,11 @@ export default function ExercisePickerModal({
                   className={`w-full h-12 px-4 rounded-xl border flex items-center justify-between text-sm font-semibold cursor-pointer ${
                     customTracking === t.id
                       ? 'bg-orange-500/15 border-[#F97316] text-orange-300'
-                      : 'bg-[#12141A] border-white/10 text-[#F5F5F7]'
+                      : 'bg-[#0F211F] border-white/10 text-[#F2FBF7]'
                   }`}
                 >
                   <span>{t.label}</span>
-                  <span className="text-xs text-[#8A94A6]">{t.short}</span>
+                  <span className="text-xs text-[#86A89E]">{t.short}</span>
                 </button>
               ))}
             </div>
@@ -284,7 +313,7 @@ export default function ExercisePickerModal({
 
           <button
             type="submit"
-            className="w-full h-12 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            className="w-full h-12 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
           >
             <Check className="w-4 h-4" />
             Save & Add to Workout
@@ -292,17 +321,17 @@ export default function ExercisePickerModal({
         </form>
       ) : (
         <>
-          <div className="p-3.5 space-y-2.5 bg-[#090A0D] border-b border-white/[0.08]">
+          <div className="p-3.5 space-y-2.5 bg-[#091514] border-b border-white/[0.08]">
             {/* Search + Camera Scan Button */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#8A94A6] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#86A89E] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search 70+ exercises..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#12141A] border border-white/10 text-sm text-[#F5F5F7] placeholder-[#8A94A6]/60 focus:outline-none focus:border-[#F97316]"
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#0F211F] border border-white/10 text-sm text-[#F2FBF7] placeholder-[#86A89E]/60 focus:outline-none focus:border-[#F97316]"
                 />
               </div>
               <input
@@ -315,21 +344,81 @@ export default function ExercisePickerModal({
               />
               <button
                 type="button"
-                onClick={() => cameraInputRef.current?.click()}
+                onClick={() => setShowScannerPanel((prev) => !prev)}
                 disabled={scanLoading}
-                className="h-11 px-3 rounded-xl bg-[#181B23] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60"
-                title="Snap a photo of a gym machine or lift"
+                className={`h-11 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-colors ${
+                  showScannerPanel
+                    ? 'bg-[#F97316] border-[#F97316] text-[#091514]'
+                    : 'bg-[#152C29] border-orange-500/35 hover:border-[#F97316] text-orange-300'
+                }`}
+                title="Scan a machine or describe what you'll do"
               >
                 {scanLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#F97316]" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Camera className="w-4 h-4 text-[#F97316]" />
+                  <Camera className="w-4 h-4" />
                 )}
                 <span className="whitespace-nowrap">
-                  {scanLoading ? 'Scanning...' : 'Scan Machine'}
+                  {scanLoading ? 'Analyzing...' : 'Scan / AI'}
                 </span>
               </button>
             </div>
+
+            {showScannerPanel && (
+              <div className="surface-elevated animate-panel-enter rounded-2xl p-3 space-y-2.5 border border-orange-500/35">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#F97316]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    AI Exercise Advisor
+                  </span>
+                  <button
+                    type="button"
+                    onClick={resetScanner}
+                    className="w-7 h-7 rounded-full bg-[#091514] text-[#86A89E] hover:text-[#F2FBF7] flex items-center justify-center cursor-pointer"
+                    aria-label="Close AI advisor"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={scanDescription}
+                  onChange={(e) => setScanDescription(e.target.value)}
+                  placeholder="Describe what you'll do (optional) — e.g. lie on incline bench on my belly and pull dumbbells for my back..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/60 focus:outline-none focus:border-[#F97316] resize-none"
+                />
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    disabled={scanLoading}
+                    className="h-10 px-3 rounded-xl bg-[#091514] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
+                  >
+                    <Camera className="w-4 h-4 text-[#F97316] shrink-0" />
+                    <span className="truncate">
+                      {scanImageData ? 'Retake Photo' : 'Take Photo'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runAIScan()}
+                    disabled={scanLoading || (!scanDescription.trim() && !scanImageData)}
+                    className="h-10 px-3 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#091514] text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-45"
+                  >
+                    {scanLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span className="truncate">
+                      {scanImageData ? 'Analyze' : 'Advise Lift'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {scanError && (
               <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300 flex items-center justify-between gap-2">
@@ -347,7 +436,7 @@ export default function ExercisePickerModal({
             )}
 
             {scanResult && (
-              <div className="surface-elevated rounded-2xl p-3 space-y-2.5 border border-[#F97316]/45">
+              <div className="surface-elevated animate-panel-enter rounded-2xl p-3 space-y-2.5 border border-[#F97316]/45">
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {scanPreview && (
@@ -369,10 +458,10 @@ export default function ExercisePickerModal({
                           </span>
                         )}
                       </div>
-                      <div className="text-sm font-bold text-[#F5F5F7] truncate mt-0.5">
+                      <div className="text-sm font-bold text-[#F2FBF7] truncate mt-0.5">
                         {selectedScanName}
                       </div>
-                      <div className="text-[11px] text-[#8A94A6]">
+                      <div className="text-[11px] text-[#86A89E]">
                         {scanResult.muscleGroup} • {scanResult.equipment}
                       </div>
                     </div>
@@ -383,7 +472,7 @@ export default function ExercisePickerModal({
                       setScanResult(null);
                       setScanPreview('');
                     }}
-                    className="w-8 h-8 rounded-full bg-[#090A0D] text-[#8A94A6] hover:text-[#F5F5F7] flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-[#091514] text-[#86A89E] hover:text-[#F2FBF7] flex items-center justify-center shrink-0 cursor-pointer"
                     aria-label="Dismiss scan result"
                   >
                     <X className="w-4 h-4" />
@@ -391,7 +480,7 @@ export default function ExercisePickerModal({
                 </div>
 
                 {scanResult.confidenceNote && (
-                  <p className="text-[11px] text-[#8A94A6] leading-snug">
+                  <p className="text-[11px] text-[#86A89E] leading-snug">
                     {scanResult.confidenceNote}
                   </p>
                 )}
@@ -413,8 +502,8 @@ export default function ExercisePickerModal({
                         onClick={() => setSelectedScanName(alt)}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                           selectedScanName === alt
-                            ? 'bg-[#F97316] text-[#090A0D]'
-                            : 'bg-[#090A0D] border border-white/10 text-[#8A94A6] hover:text-[#F5F5F7]'
+                            ? 'bg-[#F97316] text-[#091514]'
+                            : 'bg-[#091514] border border-white/10 text-[#86A89E] hover:text-[#F2FBF7]'
                         }`}
                       >
                         {alt}
@@ -425,7 +514,7 @@ export default function ExercisePickerModal({
                 <button
                   type="button"
                   onClick={handleAddScannedExercise}
-                  className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#090A0D] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                  className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                   Add to Today’s Log
@@ -441,8 +530,8 @@ export default function ExercisePickerModal({
                   onClick={() => setMuscleFilter(m)}
                   className={`px-3.5 h-8 rounded-full text-xs font-bold shrink-0 cursor-pointer transition-colors ${
                     muscleFilter === m
-                      ? 'bg-[#F97316] text-[#090A0D]'
-                      : 'bg-[#12141A] text-[#8A94A6] border border-white/10'
+                      ? 'bg-[#F97316] text-[#091514]'
+                      : 'bg-[#0F211F] text-[#86A89E] border border-white/10'
                   }`}
                 >
                   {m}
@@ -458,8 +547,8 @@ export default function ExercisePickerModal({
                   onClick={() => setEquipmentFilter(eq)}
                   className={`px-3 h-7 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
                     equipmentFilter === eq
-                      ? 'bg-[#F5F5F7] text-[#090A0D]'
-                      : 'bg-[#12141A] text-[#8A94A6] border border-white/10'
+                      ? 'bg-[#F2FBF7] text-[#091514]'
+                      : 'bg-[#0F211F] text-[#86A89E] border border-white/10'
                   }`}
                 >
                   {eq}
@@ -471,8 +560,8 @@ export default function ExercisePickerModal({
           <div className="flex-1 overflow-y-auto p-3.5 space-y-2 pb-10">
             {filtered.length === 0 ? (
               <div className="text-center py-12">
-                <Dumbbell className="w-10 h-10 text-[#8A94A6] mx-auto mb-2" />
-                <p className="text-sm text-[#8A94A6]">No exercises match your filters</p>
+                <Dumbbell className="w-10 h-10 text-[#86A89E] mx-auto mb-2" />
+                <p className="text-sm text-[#86A89E]">No exercises match your filters</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -488,36 +577,56 @@ export default function ExercisePickerModal({
               filtered.map((ex) => {
                 const Icon = EQUIP_ICON[ex.equipment] || Dumbbell;
                 return (
-                  <button
+                  <div
                     key={ex.id}
-                    type="button"
-                    onClick={() => onSelectExercise(ex)}
-                    className="w-full text-left p-3.5 surface-card rounded-2xl hover:border-orange-500/45 cursor-pointer active:scale-[0.99] transition-all flex items-center justify-between gap-3"
+                    className="w-full p-3.5 surface-card rounded-2xl hover:border-orange-500/45 transition-all flex items-center justify-between gap-2.5"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onSelectExercise(ex)}
+                      className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer active:scale-[0.99] transition-transform"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-[#152C29] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-[#F5F5F7] truncate">{ex.name}</span>
+                          <span className="text-sm font-bold text-[#F2FBF7] truncate">{ex.name}</span>
                           {ex.isCustom && (
-                            <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold shrink-0">
                               CUSTOM
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-[#8A94A6]">
+                        <div className="flex items-center gap-2 mt-0.5 text-xs text-[#86A89E]">
                           <span className="text-orange-300 font-semibold">{ex.muscleGroup}</span>
                           <span>•</span>
                           <span>{ex.equipment}</span>
                         </div>
                       </div>
+                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {ex.isCustom && onDeleteCustomExercise && (
+                        <button
+                          type="button"
+                          onClick={() => onDeleteCustomExercise(ex.id)}
+                          aria-label={`Delete custom exercise ${ex.name}`}
+                          title="Delete custom exercise"
+                          className="w-9 h-9 rounded-xl bg-[#091514] border border-white/10 text-[#86A89E] hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onSelectExercise(ex)}
+                        aria-label={`Add ${ex.name} to workout`}
+                        className="w-9 h-9 rounded-xl bg-[#091514] border border-white/10 flex items-center justify-center text-[#F97316] hover:border-orange-500/45 cursor-pointer active:scale-95 transition-colors"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
                     </div>
-                    <div className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
-                      <Plus className="w-4 h-4" />
-                    </div>
-                  </button>
+                  </div>
                 );
               })
             )}

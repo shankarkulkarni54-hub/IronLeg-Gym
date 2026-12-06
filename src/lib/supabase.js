@@ -236,6 +236,20 @@ export async function syncCustomExerciseToSupabase(exercise) {
   }
 }
 
+export async function deleteCustomExerciseFromSupabase(exerciseId) {
+  if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  try {
+    const { error } = await supabase
+      .from('custom_exercises')
+      .delete()
+      .eq('id', toValidUuid(exerciseId));
+    if (error) return { ok: false, error };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
+}
+
 function dedupeByKey(rows, keyFn) {
   const map = new Map();
   for (const row of rows) {

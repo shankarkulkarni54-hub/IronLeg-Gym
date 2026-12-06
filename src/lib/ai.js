@@ -155,7 +155,16 @@ Return ONLY valid JSON with this exact schema:
     };
   }
 
-  const prompt = `Identify the gym exercise or gym machine shown in this photo.
+  const userDescription = String(payload.userDescription || '').trim();
+  const hasImage = Boolean(payload.imageBase64);
+
+  const contextInstruction = hasImage && userDescription
+    ? `Identify the exact gym exercise shown in this photo, taking into account the user's description of how they plan to use the equipment: "${userDescription}". For example, if the photo shows an incline bench and the user says they will lie on their belly and pull dumbbells for their back, advise "Chest-Supported Dumbbell Row".`
+    : userDescription
+      ? `Based on the user's description of the equipment and movement they plan to do: "${userDescription}", advise the exact gym exercise name, target muscle group, and equipment.`
+      : `Identify the gym exercise or gym machine shown in this photo.`;
+
+  const prompt = `${contextInstruction}
 Match it to an existing exercise name from the user's library below if it represents the same movement (to avoid creating duplicate exercise names).
 
 Existing exercise names:
@@ -169,25 +178,22 @@ Return ONLY valid JSON with this exact schema:
   "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
   "trackingType": "weight_reps|reps_only|duration_distance",
   "alternatives": ["Alternative Name 1", "Alternative Name 2"],
-  "confidenceNote": "Brief 1-line note on what machine/setup was detected"
+  "confidenceNote": "Brief 1-line note explaining why this exercise fits the machine/setup"
 }`;
 
-  return {
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          { text: prompt },
-          {
-            inlineData: {
-              mimeType: payload.mimeType || 'image/jpeg',
-              data: payload.imageBase64,
-            },
-          },
-        ],
+  const parts = [{ text: prompt }];
+  if (hasImage) {
+    parts.push({
+      inlineData: {
+        mimeType: payload.mimeType || 'image/jpeg',
+        data: payload.imageBase64,
       },
-    ],
-    generationConfig: { temperature: 0.2, responseMimeType: 'application/json' },
+    });
+  }
+
+  return {
+    contents: [{ role: 'user', parts }],
+    generationConfig: { temperature: 0.25, responseMimeType: 'application/json' },
   };
 }
 
