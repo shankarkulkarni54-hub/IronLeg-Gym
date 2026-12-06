@@ -28,7 +28,7 @@ import {
   formatSupabaseError,
   supabase,
 } from './lib/supabase';
-import { loadLocalGeminiKey } from './lib/ai';
+import { hasAnyLocalAIKey } from './lib/ai';
 import {
   calcEntryVolume,
   estimateDailyCalories,
@@ -63,7 +63,7 @@ export default function App() {
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showAISettings, setShowAISettings] = useState(false);
   const [hasLocalAIKey, setHasLocalAIKey] = useState(() =>
-    Boolean(loadLocalGeminiKey())
+    hasAnyLocalAIKey()
   );
 
   const normalizeExerciseKey = (name) =>

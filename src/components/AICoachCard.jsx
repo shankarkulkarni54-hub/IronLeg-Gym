@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Sparkles, Loader2, ArrowDownToLine, RefreshCw } from 'lucide-react';
+import { Sparkles, Loader2, ArrowDownToLine, RefreshCw, ChevronDown } from 'lucide-react';
 import { callIronLegAI, computeMuscleRecovery } from '../lib/ai';
 import { addDays, toDateKey } from '../utils/workoutMath';
+import ExerciseDemoPanel from './ExerciseDemoPanel';
 
 export default function AICoachCard({
   logsByDate,
@@ -14,6 +15,14 @@ export default function AICoachCard({
   const [error, setError] = useState('');
   const [plan, setPlan] = useState(null);
   const [exerciseCount, setExerciseCount] = useState(5);
+  const [expandedCards, setExpandedCards] = useState({});
+
+  const toggleCard = (idx) => {
+    setExpandedCards((prev) => ({
+      ...prev,
+      [idx]: !prev[idx],
+    }));
+  };
 
   const recovery = useMemo(
     () => computeMuscleRecovery(logsByDate, selectedDate),
@@ -71,6 +80,7 @@ export default function AICoachCard({
       if (!res || !Array.isArray(res.exercises) || res.exercises.length === 0) {
         throw new Error('AI Coach returned an empty plan. Try again.');
       }
+      setExpandedCards({});
       setPlan({
         ...res,
         exercises: res.exercises.slice(0, exerciseCount),
@@ -209,25 +219,56 @@ export default function AICoachCard({
           </div>
 
           <div className="space-y-1.5">
-            {plan.exercises.map((ex, idx) => (
-              <div
-                key={`${ex.name}-${idx}`}
-                className="px-3 py-2 rounded-xl bg-[#091514] border border-white/[0.07] flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#F2FBF7] truncate">
-                    {ex.name}
-                  </div>
-                  <div className="text-[10px] text-[#86A89E]">
-                    {ex.muscleGroup} • {ex.equipment}
-                  </div>
+            {plan.exercises.map((ex, idx) => {
+              const isOpen = Boolean(expandedCards[idx]);
+              return (
+                <div
+                  key={`${ex.name}-${idx}`}
+                  className={`rounded-xl bg-[#091514] border transition-colors ${
+                    isOpen ? 'border-orange-500/45' : 'border-white/[0.07]'
+                  } px-3 py-2.5`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleCard(idx)}
+                    aria-expanded={isOpen}
+                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer active:scale-[0.99] transition-transform"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[#F2FBF7] truncate">
+                        {ex.name}
+                      </div>
+                      <div className="text-[10px] text-[#86A89E] mt-0.5">
+                        {ex.muscleGroup} • {ex.equipment}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="font-mono-nums text-[11px] font-bold text-[#F97316]">
+                        {ex.sets || 3}×{ex.reps || 10}
+                        {ex.trackingType !== 'reps_only' && ex.weight ? ` @ ${ex.weight}kg` : ''}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                          isOpen
+                            ? 'bg-orange-500/15 border-orange-500/40 text-[#F97316]'
+                            : 'bg-[#0F211F] border-white/10 text-[#86A89E]'
+                        }`}
+                      >
+                        How-to
+                        <ChevronDown
+                          className={`w-3 h-3 transition-transform duration-200 ease-athletic ${
+                            isOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </span>
+                    </div>
+                  </button>
+
+                  {isOpen && <ExerciseDemoPanel exercise={ex} />}
                 </div>
-                <div className="font-mono-nums text-[11px] font-bold text-[#F97316] shrink-0">
-                  {ex.sets || 3}×{ex.reps || 10}
-                  {ex.trackingType !== 'reps_only' && ex.weight ? ` @ ${ex.weight}kg` : ''}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <button
@@ -241,6 +282,13 @@ export default function AICoachCard({
             <ArrowDownToLine className="w-4 h-4" />
             Load Into Today’s Log
           </button>
+          {plan.modelUsed && (
+            <div className="flex items-center justify-end">
+              <span className="px-2 py-0.5 rounded-full bg-[#091514] border border-white/[0.08] font-mono-nums text-[9px] text-[#86A89E]">
+                {plan.modelUsed}
+              </span>
+            </div>
+          )}
         </div>
       )}
     </section>

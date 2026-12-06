@@ -8,7 +8,7 @@ const CORS_HEADERS = {
 const MODEL_CHAIN = [
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
-  'gemini-2.5-flash',
+  'gemini-3.5-flash-lite',
 ];
 
 async function callGemini(apiKey: string, model: string, body: Record<string, unknown>) {
@@ -76,7 +76,12 @@ Return ONLY valid JSON with this exact schema:
       "trackingType": "weight_reps|reps_only|duration_distance",
       "sets": 3,
       "reps": 10,
-      "weight": 40
+      "weight": 40,
+      "formCues": [
+        "Setup: brief body/grip setup cue.",
+        "Execution: brief movement path & tempo cue.",
+        "Control: brief breathing or lockout cue."
+      ]
     }
   ]
 }`;
@@ -85,6 +90,7 @@ Return ONLY valid JSON with this exact schema:
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.4,
+          maxOutputTokens: 8192,
           responseMimeType: 'application/json',
         },
       };

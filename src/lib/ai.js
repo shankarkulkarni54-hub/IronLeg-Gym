@@ -2,11 +2,10 @@ import { supabase } from './supabase';
 import { addDays, parseDateKey, toDateKey } from '../utils/workoutMath';
 
 const GEMINI_KEY_STORAGE = 'ironleg_gemini_api_key_v1';
-const MODEL_CHAIN = [
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-2.5-flash',
-];
+const GROQ_KEY_STORAGE = 'ironleg_groq_api_key_v1';
+const OPENROUTER_KEY_STORAGE = 'ironleg_openrouter_api_key_v1';
+const AI_TIMEOUT_MS = 8000;
+const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash'];
 
 const TRACKED_MUSCLES = [
   'Chest',
@@ -39,6 +38,38 @@ export function saveLocalGeminiKey(key) {
   } catch (e) {
     console.warn('Failed to save Gemini key to localStorage', e);
   }
+}
+
+function loadLocalKey(storageKey) {
+  try {
+    return localStorage.getItem(storageKey) || '';
+  } catch {
+    return '';
+  }
+}
+
+function saveLocalKey(storageKey, key) {
+  try {
+    const trimmed = (key || '').trim();
+    if (!trimmed) {
+      localStorage.removeItem(storageKey);
+    } else {
+      localStorage.setItem(storageKey, trimmed);
+    }
+  } catch (e) {
+    console.warn('Failed to save API key to localStorage', e);
+  }
+}
+
+export const loadLocalGroqKey = () => loadLocalKey(GROQ_KEY_STORAGE);
+export const saveLocalGroqKey = (key) => saveLocalKey(GROQ_KEY_STORAGE, key);
+export const loadLocalOpenRouterKey = () => loadLocalKey(OPENROUTER_KEY_STORAGE);
+export const saveLocalOpenRouterKey = (key) => saveLocalKey(OPENROUTER_KEY_STORAGE, key);
+
+export function hasAnyLocalAIKey() {
+  return Boolean(
+    loadLocalGeminiKey() || loadLocalGroqKey() || loadLocalOpenRouterKey()
+  );
 }
 
 export function computeMuscleRecovery(logsByDate = {}, referenceDateStr = toDateKey()) {
@@ -117,10 +148,9 @@ export async function compressImageToBase64(file, maxWidth = 800, quality = 0.8)
   });
 }
 
-function buildGeminiBody(payload) {
-  if (payload.action === 'coach') {
-    const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
-    const prompt = `You are an expert strength-training coach for the IronLeg gym app.
+function buildCoachPrompt(payload) {
+  const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
+  return `You are an expert strength-training coach for the IronLeg gym app.
 Analyze the user's muscle recovery readiness and recent workout history below, then recommend today's workout with EXACTLY ${exerciseCount} top exercises targeting the freshest/most rested muscle groups.
 Use progressive overload based on their last logged weights and reps. Prefer matching exercise names from their known exercise list when appropriate.
 
@@ -145,16 +175,18 @@ Return ONLY valid JSON with this exact schema:
       "trackingType": "weight_reps|reps_only|duration_distance",
       "sets": 3,
       "reps": 10,
-      "weight": 40
+      "weight": 40,
+      "formCues": [
+        "Setup: brief body/grip setup cue.",
+        "Execution: brief movement path & tempo cue.",
+        "Control: brief breathing or lockout cue."
+      ]
     }
   ]
 }`;
-    return {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, responseMimeType: 'application/json' },
-    };
-  }
+}
 
+function buildScanPrompt(payload) {
   const userDescription = String(payload.userDescription || '').trim();
   const hasImage = Boolean(payload.imageBase64);
 
@@ -164,7 +196,7 @@ Return ONLY valid JSON with this exact schema:
       ? `Based on the user's description of the equipment and movement they plan to do: "${userDescription}", advise the exact gym exercise name, target muscle group, and equipment.`
       : `Identify the gym exercise or gym machine shown in this photo.`;
 
-  const prompt = `${contextInstruction}
+  return `${contextInstruction}
 Match it to an existing exercise name from the user's library below if it represents the same movement (to avoid creating duplicate exercise names).
 
 Existing exercise names:
@@ -180,9 +212,22 @@ Return ONLY valid JSON with this exact schema:
   "alternatives": ["Alternative Name 1", "Alternative Name 2"],
   "confidenceNote": "Brief 1-line note explaining why this exercise fits the machine/setup"
 }`;
+}
 
-  const parts = [{ text: prompt }];
-  if (hasImage) {
+function buildGeminiBody(payload) {
+  if (payload.action === 'coach') {
+    return {
+      contents: [{ role: 'user', parts: [{ text: buildCoachPrompt(payload) }] }],
+      generationConfig: {
+        temperature: 0.4,
+        maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+      },
+    };
+  }
+
+  const parts = [{ text: buildScanPrompt(payload) }];
+  if (payload.imageBase64) {
     parts.push({
       inlineData: {
         mimeType: payload.mimeType || 'image/jpeg',
@@ -207,60 +252,164 @@ function parseJsonResponse(rawText) {
   return JSON.parse(cleaned);
 }
 
-async function callGeminiDirect(apiKey, payload) {
-  const body = buildGeminiBody(payload);
-
-  const attempt = async (model) => {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return { res, model };
-  };
-
-  let lastRes = null;
-  let lastModel = MODEL_CHAIN[0];
-
-  for (let i = 0; i < MODEL_CHAIN.length; i++) {
-    const model = MODEL_CHAIN[i];
-    const { res } = await attempt(model);
-    lastRes = res;
-    lastModel = model;
-
-    if (res.ok) {
-      const data = await res.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      return { ...parseJsonResponse(rawText), modelUsed: model };
-    }
-
-    // Brief backoff before trying the next fallback model on 429/503
-    if (i < MODEL_CHAIN.length - 1 && (res.status === 429 || res.status === 503)) {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-
-  let errMsg = `Gemini error (${lastRes?.status || 'network'})`;
+async function fetchWithTimeout(url, options, timeoutMs = AI_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const errJson = await lastRes.json();
-    if (errJson?.error?.message) {
-      errMsg = `${errJson.error.message} (${lastRes.status})`;
-    }
-  } catch {
-    // ignore parse error
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
-  throw new Error(errMsg);
+}
+
+async function callGeminiModel(apiKey, model, payload) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(buildGeminiBody(payload)),
+  });
+
+  if (!res.ok) {
+    let msg = `${model} HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.error?.message) msg = `${errJson.error.message} (${res.status})`;
+    } catch {
+      // ignore parse error
+    }
+    throw new Error(msg);
+  }
+
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return { ...parseJsonResponse(rawText), modelUsed: model };
+}
+
+async function callOpenAICompatible({ url, apiKey, model, badge, payload, extraHeaders = {} }) {
+  const isCoach = payload.action === 'coach';
+  const promptText = isCoach ? buildCoachPrompt(payload) : buildScanPrompt(payload);
+  const content =
+    !isCoach && payload.imageBase64
+      ? [
+          { type: 'text', text: promptText },
+          {
+            type: 'image_url',
+            image_url: {
+              url: `data:${payload.mimeType || 'image/jpeg'};base64,${payload.imageBase64}`,
+            },
+          },
+        ]
+      : promptText;
+
+  const res = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+      ...extraHeaders,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content }],
+      temperature: isCoach ? 0.4 : 0.25,
+      response_format: { type: 'json_object' },
+    }),
+  });
+
+  if (!res.ok) {
+    let msg = `${badge} HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.error?.message) msg = `${errJson.error.message} (${res.status})`;
+    } catch {
+      // ignore parse error
+    }
+    throw new Error(msg);
+  }
+
+  const data = await res.json();
+  const rawText = data?.choices?.[0]?.message?.content || '';
+  return { ...parseJsonResponse(rawText), modelUsed: badge };
 }
 
 export async function callIronLegAI(payload) {
-  const localKey = loadLocalGeminiKey();
-  if (localKey) {
-    return callGeminiDirect(localKey, payload);
+  const geminiKey = loadLocalGeminiKey();
+  const groqKey = loadLocalGroqKey();
+  const openRouterKey = loadLocalOpenRouterKey();
+
+  const providers = [];
+  if (geminiKey) {
+    for (const model of GEMINI_MODELS) {
+      providers.push(() => callGeminiModel(geminiKey, model, payload));
+    }
+  }
+
+  if (payload.action === 'coach') {
+    if (groqKey) {
+      providers.push(() =>
+        callOpenAICompatible({
+          url: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: 'openai/gpt-oss-120b',
+          badge: 'groq • gpt-oss-120b',
+          payload,
+        })
+      );
+    }
+    if (openRouterKey) {
+      providers.push(() =>
+        callOpenAICompatible({
+          url: 'https://openrouter.ai/api/v1/chat/completions',
+          apiKey: openRouterKey,
+          model: 'openrouter/free',
+          badge: 'openrouter • free',
+          payload,
+          extraHeaders: { 'X-Title': 'IronLeg' },
+        })
+      );
+    }
+  } else if (openRouterKey) {
+    providers.push(() =>
+      callOpenAICompatible({
+        url: 'https://openrouter.ai/api/v1/chat/completions',
+        apiKey: openRouterKey,
+        model: 'google/gemma-4-26b-a4b-it:free',
+        badge: 'openrouter • gemma-4-26b',
+        payload,
+        extraHeaders: { 'X-Title': 'IronLeg' },
+      })
+    );
+    providers.push(() =>
+      callOpenAICompatible({
+        url: 'https://openrouter.ai/api/v1/chat/completions',
+        apiKey: openRouterKey,
+        model: 'openrouter/free',
+        badge: 'openrouter • free',
+        payload,
+        extraHeaders: { 'X-Title': 'IronLeg' },
+      })
+    );
+  }
+
+  if (providers.length > 0) {
+    let lastErr = null;
+    for (const runProvider of providers) {
+      try {
+        return await runProvider();
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    const reason =
+      lastErr?.name === 'AbortError'
+        ? 'Request timed out (8s)'
+        : lastErr?.message || 'All providers failed';
+    throw new Error(`AI request failed: ${reason}`);
   }
 
   if (!supabase) {
-    throw new Error('No Gemini API key saved in AI Settings and Supabase is unavailable.');
+    throw new Error('No AI API keys saved in AI Settings and Supabase is unavailable.');
   }
 
   const { data, error } = await supabase.functions.invoke('ironleg-ai', {
@@ -268,9 +417,15 @@ export async function callIronLegAI(payload) {
   });
 
   if (error) {
+    const msg = error.message || '';
+    if (msg.toLowerCase().includes('failed to send a request')) {
+      throw new Error(
+        'Edge Function is not deployed yet — tap "AI Key" to add your Gemini, Groq, or OpenRouter key.'
+      );
+    }
     throw new Error(
-      error.message ||
-        'Edge Function unavailable. Add your Gemini API key in AI Settings (header key icon) to run immediately.'
+      msg ||
+        'Edge Function unavailable. Add an API key in AI Settings (header key icon) to run immediately.'
     );
   }
   if (data?.error) {
