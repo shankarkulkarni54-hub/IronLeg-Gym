@@ -33,7 +33,7 @@ import {
   formatSupabaseError,
   supabase,
 } from './lib/supabase';
-import { hasAnyLocalAIKey } from './lib/ai';
+import { hasAnyLocalAIKey, callIronLegAI } from './lib/ai';
 import {
   calcEntryVolume,
   estimateDailyCalories,
@@ -514,6 +514,51 @@ export default function App() {
       return [ex, ...prev];
     });
     syncCustomExerciseToSupabase(ex);
+
+    // Silently polish spelling/capitalization in the background
+    if (hasAnyLocalAIKey() && ex.name) {
+      callIronLegAI({
+        action: 'polish_text',
+        kind: 'exercise_name',
+        text: ex.name,
+      })
+        .then((res) => {
+          const cleanName = String(res?.correctedText || '').trim();
+          if (!cleanName || cleanName === ex.name) return;
+
+          setCustomExercises((prev) =>
+            prev.map((c) => {
+              if (c.id !== ex.id) return c;
+              const updated = { ...c, name: cleanName };
+              syncCustomExerciseToSupabase(updated);
+              return updated;
+            })
+          );
+
+          setLogsByDate((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            for (const [dateKey, list] of Object.entries(prev)) {
+              const updatedList = (list || []).map((entry) => {
+                if (entry.exerciseId !== ex.id && entry.exerciseName !== ex.name) {
+                  return entry;
+                }
+                changed = true;
+                const updatedEntry = {
+                  ...entry,
+                  exerciseName: cleanName,
+                  updatedAt: new Date().toISOString(),
+                };
+                syncWorkoutEntryToSupabase(updatedEntry);
+                return updatedEntry;
+              });
+              next[dateKey] = updatedList;
+            }
+            return changed ? next : prev;
+          });
+        })
+        .catch(() => {});
+    }
   };
 
   const handleUpdateHealthIntel = (nextIntel) => {

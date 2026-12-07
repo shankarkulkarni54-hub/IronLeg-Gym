@@ -170,17 +170,18 @@ export function loadLocalHealthIntel() {
   try {
     const raw = localStorage.getItem(HEALTH_INTEL_STORAGE_KEY);
     if (!raw) {
-      return { notes: [], constraintsText: '', constraintsActive: true, updatedAt: null };
+      return { notes: [], constraintsText: '', normalizedConstraints: '', constraintsActive: true, updatedAt: null };
     }
     const parsed = JSON.parse(raw);
     return {
       notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
       constraintsText: typeof parsed?.constraintsText === 'string' ? parsed.constraintsText : '',
+      normalizedConstraints: typeof parsed?.normalizedConstraints === 'string' ? parsed.normalizedConstraints : '',
       constraintsActive: parsed?.constraintsActive !== false,
       updatedAt: parsed?.updatedAt || null,
     };
   } catch {
-    return { notes: [], constraintsText: '', constraintsActive: true, updatedAt: null };
+    return { notes: [], constraintsText: '', normalizedConstraints: '', constraintsActive: true, updatedAt: null };
   }
 }
 

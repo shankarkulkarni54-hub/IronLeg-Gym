@@ -155,10 +155,16 @@ export default function AICoachCard({
       healthIntel?.constraintsActive !== false
         ? (healthIntel?.constraintsText || '').trim()
         : '';
+    const normalizedConstraints =
+      healthIntel?.constraintsActive !== false
+        ? (healthIntel?.normalizedConstraints || '').trim()
+        : '';
     return {
       notes,
       constraintsText,
-      hasActive: notes.length > 0 || Boolean(constraintsText),
+      normalizedConstraints,
+      hasActive:
+        notes.length > 0 || Boolean(constraintsText) || Boolean(normalizedConstraints),
     };
   }, [healthIntel]);
 
@@ -219,6 +225,7 @@ export default function AICoachCard({
         healthIntel: {
           notes: activeIntel.notes,
           constraintsText: activeIntel.constraintsText,
+          normalizedConstraints: activeIntel.normalizedConstraints,
         },
       });
 
@@ -301,7 +308,7 @@ export default function AICoachCard({
               key={count}
               type="button"
               onClick={() => setExerciseCount(count)}
-              className={`w-8 h-8 rounded-lg font-mono-nums text-xs font-bold cursor-pointer transition-colors ${
+              className={`w-7 h-7 rounded-lg font-mono-nums text-xs font-bold cursor-pointer transition-colors ${
                 exerciseCount === count
                   ? 'bg-[#F97316] text-[#091514]'
                   : 'bg-[#152C29] text-[#86A89E] hover:text-[#F2FBF7]'

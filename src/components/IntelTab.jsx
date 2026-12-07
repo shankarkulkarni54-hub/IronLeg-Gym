@@ -44,13 +44,102 @@ export default function IntelTab({
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState('');
   const [extractStatus, setExtractStatus] = useState('');
+  const [normalizingNoteIds, setNormalizingNoteIds] = useState({});
+  const [normalizingConstraints, setNormalizingConstraints] = useState(false);
+
+  const latestIntelRef = useRef(healthIntel);
+  React.useEffect(() => {
+    latestIntelRef.current = healthIntel;
+  }, [healthIntel]);
+
+  const autoNormalizedRef = useRef(new Set());
+  React.useEffect(() => {
+    for (const n of notes) {
+      if (!n?.id || n.aiRule || autoNormalizedRef.current.has(n.id)) continue;
+      autoNormalizedRef.current.add(n.id);
+      normalizeNoteInBackground(n);
+    }
+  }, [notes]);
 
   const commitIntel = (patch) => {
-    onUpdateHealthIntel({
-      ...healthIntel,
+    const next = {
+      ...latestIntelRef.current,
       ...patch,
       updatedAt: new Date().toISOString(),
-    });
+    };
+    latestIntelRef.current = next;
+    onUpdateHealthIntel(next);
+  };
+
+  const normalizeNoteInBackground = async (note) => {
+    setNormalizingNoteIds((prev) => ({ ...prev, [note.id]: true }));
+    try {
+      const res = await callIronLegAI({
+        action: 'normalize_intel',
+        kind: 'note',
+        title: note.title,
+        timeframe: note.timeframe,
+        detail: note.detail,
+      });
+      const aiRule = String(res?.normalizedRule || '').trim();
+      const correctedTitle = String(res?.correctedTitle || '').trim();
+      const correctedTimeframe = String(res?.correctedTimeframe || '').trim();
+      const correctedDetail = String(res?.correctedDetail || '').trim();
+      if (!aiRule && !correctedTitle && !correctedDetail) return;
+      const currentNotes = Array.isArray(latestIntelRef.current?.notes)
+        ? latestIntelRef.current.notes
+        : [];
+      commitIntel({
+        notes: currentNotes.map((n) =>
+          n.id === note.id
+            ? {
+                ...n,
+                title: correctedTitle || n.title,
+                timeframe: correctedTimeframe || n.timeframe,
+                detail: correctedDetail || n.detail,
+                aiRule: aiRule || n.aiRule,
+                updatedAt: new Date().toISOString(),
+              }
+            : n
+        ),
+      });
+    } catch {
+      // Fail gracefully without blocking raw note storage
+    } finally {
+      setNormalizingNoteIds((prev) => {
+        const next = { ...prev };
+        delete next[note.id];
+        return next;
+      });
+    }
+  };
+
+  const normalizeConstraintsInBackground = async (rawText) => {
+    if (!rawText) {
+      commitIntel({ normalizedConstraints: '' });
+      return;
+    }
+    setNormalizingConstraints(true);
+    try {
+      const res = await callIronLegAI({
+        action: 'normalize_intel',
+        kind: 'constraints',
+        rawText,
+      });
+      const normalized = String(res?.normalizedRule || '').trim();
+      const correctedText = String(res?.correctedDetail || '').trim();
+      if (normalized || correctedText) {
+        if (correctedText) setConstraintsDraft(correctedText);
+        commitIntel({
+          ...(correctedText ? { constraintsText: correctedText } : {}),
+          ...(normalized ? { normalizedConstraints: normalized } : {}),
+        });
+      }
+    } catch {
+      // Fail gracefully without blocking raw text storage
+    } finally {
+      setNormalizingConstraints(false);
+    }
   };
 
   const resetNoteForm = () => {
@@ -69,30 +158,35 @@ export default function IntelTab({
     const nowIso = new Date().toISOString();
 
     if (editingNoteId) {
-      const nextNotes = notes.map((n) =>
-        n.id === editingNoteId
-          ? {
-              ...n,
-              title: title || 'Health Precaution',
-              timeframe: noteTimeframe.trim(),
-              detail,
-              updatedAt: nowIso,
-            }
-          : n
-      );
+      let updatedTarget = null;
+      const nextNotes = notes.map((n) => {
+        if (n.id !== editingNoteId) return n;
+        updatedTarget = {
+          ...n,
+          title: title || 'Health Precaution',
+          timeframe: noteTimeframe.trim(),
+          detail,
+          aiRule: '',
+          updatedAt: nowIso,
+        };
+        return updatedTarget;
+      });
       commitIntel({ notes: nextNotes });
+      if (updatedTarget) normalizeNoteInBackground(updatedTarget);
     } else {
       const newNote = {
         id: generateId(),
         title: title || 'Health Precaution',
         timeframe: noteTimeframe.trim(),
         detail,
+        aiRule: '',
         active: true,
         source: 'manual',
         createdAt: nowIso,
         updatedAt: nowIso,
       };
       commitIntel({ notes: [newNote, ...notes] });
+      normalizeNoteInBackground(newNote);
     }
     resetNoteForm();
   };
@@ -119,9 +213,11 @@ export default function IntelTab({
   };
 
   const handleSaveConstraints = () => {
-    commitIntel({ constraintsText: constraintsDraft.trim() });
+    const trimmed = constraintsDraft.trim();
+    commitIntel({ constraintsText: trimmed });
     setConstraintsSaved(true);
     setTimeout(() => setConstraintsSaved(false), 1800);
+    normalizeConstraintsInBackground(trimmed);
   };
 
   const handleFileSelected = async (e) => {
@@ -383,16 +479,38 @@ export default function IntelTab({
           className="w-full px-3 py-2.5 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/55 focus:outline-none focus:border-[#F97316] leading-relaxed"
         />
 
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-between gap-2">
+          {normalizingConstraints ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-[#F97316]">
+              <Loader2 className="w-3 h-3 animate-spin" />
+              Interpreting precautions...
+            </span>
+          ) : (
+            <span className="text-[10px] text-[#86A89E]">
+              Casual phrasing & typos are auto-interpreted for Coach
+            </span>
+          )}
           <button
             type="button"
             onClick={handleSaveConstraints}
-            className="h-9 px-4 rounded-full bg-[#152C29] border border-white/12 hover:border-[#10B981] text-xs font-bold text-[#F2FBF7] flex items-center gap-1.5 cursor-pointer active:scale-95 transition-colors"
+            className="h-9 px-4 rounded-full bg-[#152C29] border border-white/12 hover:border-[#10B981] text-xs font-bold text-[#F2FBF7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-colors"
           >
             <Check className="w-3.5 h-3.5 text-[#10B981]" />
             {constraintsSaved ? 'Saved!' : 'Save Guidelines'}
           </button>
         </div>
+
+        {healthIntel?.normalizedConstraints && (
+          <div className="p-2.5 rounded-xl bg-[#091514] border border-emerald-500/25 space-y-1">
+            <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+              <Sparkles className="w-3 h-3" />
+              AI Interpreted Rule
+            </div>
+            <p className="text-[11px] text-[#F2FBF7]/90 leading-snug">
+              {healthIntel.normalizedConstraints}
+            </p>
+          </div>
+        )}
       </section>
 
       {/* Health / Injury Notes List */}
@@ -445,6 +563,24 @@ export default function IntelTab({
                       <p className="text-xs text-[#86A89E] mt-1 leading-snug">
                         {note.detail}
                       </p>
+                    )}
+                    {normalizingNoteIds[note.id] ? (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 text-[10px] text-[#F97316]">
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Interpreting AI rule...
+                      </div>
+                    ) : (
+                      note.aiRule && (
+                        <div className="mt-2 p-2 rounded-xl bg-[#091514] border border-emerald-500/25">
+                          <div className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-emerald-300">
+                            <Sparkles className="w-2.5 h-2.5" />
+                            AI Rule
+                          </div>
+                          <p className="text-[11px] text-[#F2FBF7]/90 mt-0.5 leading-snug">
+                            {note.aiRule}
+                          </p>
+                        </div>
+                      )
                     )}
                   </div>
 

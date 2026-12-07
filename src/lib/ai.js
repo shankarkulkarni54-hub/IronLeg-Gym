@@ -174,12 +174,23 @@ function buildCoachPrompt(payload) {
   const intel = payload.healthIntel || {};
   const activeNotes = Array.isArray(intel.notes) ? intel.notes : [];
   const constraintsText = String(intel.constraintsText || '').trim();
-  const hasSafetyIntel = activeNotes.length > 0 || Boolean(constraintsText);
+  const normalizedConstraints = String(intel.normalizedConstraints || '').trim();
+  const hasSafetyIntel =
+    activeNotes.length > 0 || Boolean(constraintsText) || Boolean(normalizedConstraints);
 
   const safetyBlock = hasSafetyIntel
     ? `STRICT MEDICAL & INJURY SAFETY CONSTRAINTS (MANDATORY — NEVER VIOLATE):
-${activeNotes.map((n) => `- ${n.title}${n.timeframe ? ` (${n.timeframe})` : ''}: ${n.detail}`).join('\n')}
-${constraintsText ? `Additional Extracted Medical Precautions:\n${constraintsText}` : ''}
+FAULT-TOLERANT INTERPRETATION: The user's notes below may contain typos, shorthand, or casual phrasing (e.g., "vericoceltmay", "disc bulge", "back pain", "knee issue", "3 months back"). Infer intent generously, NEVER require exact medical spelling to enforce a precaution, and always err on the side of caution for post-surgical recovery and spinal/joint protection.
+${activeNotes
+  .map(
+    (n) =>
+      `- Raw Note: "${n.title}${n.timeframe ? ` (${n.timeframe})` : ''}: ${n.detail}"${
+        n.aiRule ? `\n  AI Interpreted Rule: ${n.aiRule}` : ''
+      }`
+  )
+  .join('\n')}
+${constraintsText ? `User Precautions & Guidelines (Raw):\n${constraintsText}` : ''}
+${normalizedConstraints ? `AI Interpreted Precautions:\n${normalizedConstraints}` : ''}
 You MUST strictly avoid any exercise that violates these precautions (e.g., avoid heavy axial spinal loading or Valsalva straining if noted) and favor safer supported alternatives (e.g., chest-supported rows, machines, unilateral/seated work).`
     : 'No active medical or injury constraints logged.';
 
@@ -228,6 +239,44 @@ Return ONLY valid JSON with this exact schema:
       ]
     }
   ]
+}`;
+}
+
+function buildNormalizeIntelPrompt(payload) {
+  const inputBlock =
+    payload.kind === 'constraints'
+      ? `User training precautions text:\n"${payload.rawText || ''}"`
+      : `Condition/Title: "${payload.title || ''}"\nTimeline: "${payload.timeframe || ''}"\nNote/Detail: "${payload.detail || ''}"`;
+
+  return `You are a sports-medicine & strength-training safety assistant.
+Interpret rough, misspelled, shorthand, or casual user text into a clear, conservative gym safety rule.
+Examples:
+- "vericoceltmay 3 months back" -> "Varicocelectomy post-op recovery (3 months): avoid heavy intra-abdominal pressure, breath-holding (Valsalva), and maximal straining."
+- "disc bulge couple yrs ago" -> "Lumbar disc bulge history: avoid heavy axial spinal compression (conventional deadlifts, heavy barbell back squats) and favor chest-supported or machine alternatives."
+
+Err on the side of caution for post-surgical recovery and spinal/joint protection.
+
+${inputBlock}
+
+Return ONLY valid JSON with this exact schema:
+{
+  "correctedTitle": "Spelling and grammar corrected short condition/title (or empty string if constraints)",
+  "correctedTimeframe": "Spelling and grammar corrected timeline (or empty string if none)",
+  "correctedDetail": "Spelling and grammar corrected version of the user's note/precaution text (preserving their meaning cleanly)",
+  "normalizedRule": "Concise 1-2 sentence actionable gym safety rule in plain English.",
+  "avoidMovements": ["Movement or loading pattern to avoid 1", "Movement 2"]
+}`;
+}
+
+function buildPolishTextPrompt(payload) {
+  return `Fix any spelling mistakes, typos, grammar issues, or rough capitalization in this gym exercise name without changing the exercise itself.
+For example: "chest support dumbel row" -> "Chest-Supported Dumbbell Row", "isollateral lat pull down" -> "Iso-Lateral Lat Pulldown".
+
+Input: "${payload.text || ''}"
+
+Return ONLY valid JSON:
+{
+  "correctedText": "Cleaned, properly spelled exercise name"
 }`;
 }
 
@@ -289,6 +338,30 @@ function buildGeminiBody(payload, model = '') {
       generationConfig: {
         temperature: 0.4,
         maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+        ...thinkingPatch,
+      },
+    };
+  }
+
+  if (payload.action === 'polish_text') {
+    return {
+      contents: [{ role: 'user', parts: [{ text: buildPolishTextPrompt(payload) }] }],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 128,
+        responseMimeType: 'application/json',
+        ...thinkingPatch,
+      },
+    };
+  }
+
+  if (payload.action === 'normalize_intel') {
+    return {
+      contents: [{ role: 'user', parts: [{ text: buildNormalizeIntelPrompt(payload) }] }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 512,
         responseMimeType: 'application/json',
         ...thinkingPatch,
       },
@@ -454,16 +527,22 @@ export async function testGeminiKey(rawKey) {
 async function callOpenAICompatible({ url, apiKey, model, badge, payload, extraHeaders = {} }) {
   const isCoach = payload.action === 'coach';
   const isExtract = payload.action === 'extract_intel';
+  const isNormalize = payload.action === 'normalize_intel';
+  const isPolish = payload.action === 'polish_text';
   const promptText = isCoach
     ? buildCoachPrompt(payload)
-    : isExtract
-      ? buildExtractIntelPrompt(payload)
-      : buildScanPrompt(payload);
+    : isPolish
+      ? buildPolishTextPrompt(payload)
+      : isNormalize
+        ? buildNormalizeIntelPrompt(payload)
+        : isExtract
+          ? buildExtractIntelPrompt(payload)
+          : buildScanPrompt(payload);
   const imgBase64 =
     payload.imageBase64 ||
     (isExtract && payload.mimeType?.startsWith('image/') ? payload.fileBase64 : '');
   const content =
-    !isCoach && imgBase64
+    !isCoach && !isNormalize && !isPolish && imgBase64
       ? [
           { type: 'text', text: promptText },
           {
@@ -518,7 +597,11 @@ export async function callIronLegAI(payload) {
     }
   }
 
-  if (payload.action === 'coach') {
+  if (
+    payload.action === 'coach' ||
+    payload.action === 'normalize_intel' ||
+    payload.action === 'polish_text'
+  ) {
     if (groqKey) {
       providers.push(() =>
         callOpenAICompatible({
