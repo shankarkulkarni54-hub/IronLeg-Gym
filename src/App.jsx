@@ -54,8 +54,25 @@ import AISettingsModal from './components/AISettingsModal';
 import HistoryTab from './components/HistoryTab';
 import IntelTab from './components/IntelTab';
 
+const VALID_TABS = ['log', 'coach', 'intel', 'history', 'lifts'];
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('log'); // 'log' | 'coach' | 'intel' | 'history' | 'lifts'
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ironleg_active_tab_v1');
+      return VALID_TABS.includes(saved) ? saved : 'log';
+    } catch {
+      return 'log';
+    }
+  }); // 'log' | 'coach' | 'intel' | 'history' | 'lifts'
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('ironleg_active_tab_v1', activeTab);
+    } catch {
+      // ignore storage errors
+    }
+  }, [activeTab]);
   const [selectedDate, setSelectedDate] = useState(() => toDateKey());
   const [muscleFilter, setMuscleFilter] = useState(null);
   const [theme, setTheme] = useState(() => {
