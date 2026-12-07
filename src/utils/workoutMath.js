@@ -163,6 +163,55 @@ export function getBackSubPartsHit(entries = []) {
   return order.filter((part) => hit.has(part));
 }
 
+export function getFrontSubPartsHit(entries = []) {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  const hit = new Set();
+
+  for (const entry of entries) {
+    const name = (entry.exerciseName || '').toLowerCase();
+    const muscle = (entry.muscleGroup || '').toLowerCase();
+
+    // Chest sub-regions: Upper Chest, Mid Chest, Lower Chest
+    if (muscle === 'chest' || /bench|chest|pec|fly|push-up|pushup/.test(name)) {
+      if (/incline|inclin|low-to-high|low to high|clavicular/.test(name)) {
+        hit.add('Upper Chest');
+      } else if (/decline|dip|high-to-low|high to low/.test(name)) {
+        hit.add('Lower Chest');
+      } else {
+        hit.add('Mid Chest');
+      }
+    }
+
+    // Shoulders sub-regions: Front Delts, Side Delts
+    if (muscle === 'shoulders' || /shoulder|delt|overhead|ohp|arnold|lateral|front raise|upright/.test(name)) {
+      if (/lateral|side raise|upright row/.test(name)) {
+        hit.add('Side Delts');
+      } else if (/face pull|reverse pec|rear delt|reverse fly/.test(name)) {
+        // Rear delts handled by getBackSubPartsHit
+      } else if (/front raise|arnold|overhead|shoulder press|military/.test(name)) {
+        hit.add('Front Delts');
+        if (/overhead|shoulder press|arnold|military/.test(name)) {
+          hit.add('Side Delts');
+        }
+      } else if (muscle === 'shoulders') {
+        hit.add('Front Delts');
+        hit.add('Side Delts');
+      }
+    }
+
+    // Core sub-regions: Abs, Obliques
+    if (muscle === 'core' || /crunch|plank|sit-up|situp|leg raise|ab wheel|russian twist|woodchop|pallof/.test(name)) {
+      if (/russian twist|side plank|woodchop|pallof|oblique/.test(name)) {
+        hit.add('Obliques');
+      } else {
+        hit.add('Abs');
+      }
+    }
+  }
+
+  return Array.from(hit);
+}
+
 export function exportWorkoutsToCSV(logsByDate) {
   const headers = [
     'Date',

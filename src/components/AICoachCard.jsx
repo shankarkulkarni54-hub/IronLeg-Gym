@@ -247,26 +247,26 @@ export default function AICoachCard({
   return (
     <section
       aria-label="AI Muscle-Recovery Coach"
-      className="surface-card rounded-2xl p-3.5 space-y-3"
+      className="surface-card rounded-2xl p-4 space-y-3"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-[#F97316]" />
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-[#181B23] border border-white/[0.08] flex items-center justify-center shrink-0">
+            <Sparkles className="w-4 h-4 text-[#F97316]" strokeWidth={1.75} />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display text-base font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
-              AI Coach: Today’s Suggestion
+            <h3 className="text-base font-semibold text-[#F5F5F7] leading-none">
+              Today’s suggestion
             </h3>
-            <p className="text-[11px] text-[#86A89E] mt-0.5 truncate">
+            <p className="text-xs text-[#949BA8] mt-1 truncate">
               {readyMuscles.length > 0
                 ? `Rested: ${readyMuscles.slice(0, 4).join(', ')}`
                 : 'All muscle groups trained recently'}
             </p>
             {activeIntel.hasActive && (
-              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 text-[9px] font-bold uppercase tracking-wider">
-                <ShieldCheck className="w-2.5 h-2.5" />
-                Safety Intel Active
+              <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-medium">
+                <ShieldCheck className="w-3 h-3" strokeWidth={1.75} />
+                Safety intel active
               </span>
             )}
           </div>
@@ -276,30 +276,30 @@ export default function AICoachCard({
           type="button"
           onClick={handleGenerate}
           disabled={loading}
-          className="h-9 px-3.5 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-[transform,background-color] duration-150"
+          className="h-9 px-3.5 rounded-lg bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-semibold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-[transform,background-color] duration-150"
         >
           {loading ? (
             <>
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
               Thinking
             </>
           ) : plan ? (
             <>
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-4 h-4" strokeWidth={1.75} />
               Refresh
             </>
           ) : (
             <>
-              <Sparkles className="w-3.5 h-3.5" />
-              Generate Plan
+              <Sparkles className="w-4 h-4" strokeWidth={1.75} />
+              Generate plan
             </>
           )}
         </button>
       </div>
 
       {/* Exercise Count Selector */}
-      <div className="flex items-center justify-between gap-2 bg-[#091514] border border-white/[0.08] rounded-xl px-3 py-2">
-        <span className="text-[11px] font-bold text-[#86A89E] uppercase tracking-wider shrink-0">
+      <div className="flex items-center justify-between gap-2 bg-[#090A0D] border border-white/[0.08] rounded-xl px-3 py-2">
+        <span className="text-xs font-medium text-[#949BA8] shrink-0">
           How many lifts?
         </span>
         <div className="flex items-center gap-1">
@@ -308,10 +308,10 @@ export default function AICoachCard({
               key={count}
               type="button"
               onClick={() => setExerciseCount(count)}
-              className={`w-7 h-7 rounded-lg font-mono-nums text-xs font-bold cursor-pointer transition-colors ${
+              className={`w-7 h-7 rounded-lg font-mono-nums text-xs font-medium cursor-pointer transition-colors ${
                 exerciseCount === count
-                  ? 'bg-[#F97316] text-[#091514]'
-                  : 'bg-[#152C29] text-[#86A89E] hover:text-[#F2FBF7]'
+                  ? 'bg-[#F97316] text-[#090A0D] font-semibold'
+                  : 'bg-[#181B23] text-[#949BA8] hover:text-[#F5F5F7]'
               }`}
             >
               {count}
@@ -325,7 +325,7 @@ export default function AICoachCard({
         {readyMuscles.map((m) => (
           <span
             key={m}
-            className="px-2.5 py-1 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 text-[10px] font-bold shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-[#181B23] border border-emerald-500/25 text-emerald-300 text-[11px] font-medium shrink-0"
           >
             {m} • Ready
           </span>
@@ -333,7 +333,7 @@ export default function AICoachCard({
         {recentMuscles.map((r) => (
           <span
             key={r.muscle}
-            className="px-2.5 py-1 rounded-full bg-[#091514] border border-white/[0.08] text-[#86A89E] text-[10px] font-semibold shrink-0"
+            className="px-2.5 py-1 rounded-lg bg-[#090A0D] border border-white/[0.08] text-[#949BA8] text-[11px] font-normal shrink-0"
           >
             {r.muscle} • {r.daysSince === 0 ? 'Today' : `${r.daysSince}d ago`}
           </span>
@@ -364,13 +364,13 @@ export default function AICoachCard({
                 {plan.focusTitle || 'Recommended Session'}
               </span>
               {plan.modelUsed && (
-                <span className="font-mono-nums text-[9px] text-[#86A89E]">
+                <span className="font-mono-nums text-[9px] text-[#949BA8]">
                   {plan.modelUsed}
                 </span>
               )}
             </div>
             {plan.rationale && (
-              <p className="text-xs text-[#86A89E] mt-0.5 leading-snug">
+              <p className="text-xs text-[#949BA8] mt-0.5 leading-snug">
                 {plan.rationale}
               </p>
             )}
@@ -382,7 +382,7 @@ export default function AICoachCard({
               return (
                 <div
                   key={`${ex.name}-${idx}`}
-                  className={`rounded-xl bg-[#091514] border transition-colors ${
+                  className={`rounded-xl bg-[#090A0D] border transition-colors ${
                     isOpen ? 'border-orange-500/45' : 'border-white/[0.07]'
                   } px-3 py-2.5`}
                 >
@@ -393,10 +393,10 @@ export default function AICoachCard({
                       aria-expanded={isOpen}
                       className="min-w-0 flex-1 text-left cursor-pointer active:scale-[0.99] transition-transform"
                     >
-                      <div className="text-xs font-bold text-[#F2FBF7] truncate">
+                      <div className="text-xs font-bold text-[#F5F5F7] truncate">
                         {ex.name}
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-[#86A89E] mt-0.5">
+                      <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-[#949BA8] mt-0.5">
                         <span>{ex.muscleGroup} • {ex.equipment}</span>
                         <span className="font-mono-nums font-bold text-[#F97316]">
                           • {ex.sets || 3}×{ex.reps || 10}
@@ -404,7 +404,7 @@ export default function AICoachCard({
                         </span>
                       </div>
                       {ex.progressionNote && (
-                        <p className="text-[10px] text-[#86A89E]/90 mt-1 leading-snug">
+                        <p className="text-[10px] text-[#949BA8]/90 mt-1 leading-snug">
                           {ex.progressionNote}
                         </p>
                       )}
@@ -415,9 +415,9 @@ export default function AICoachCard({
                         <button
                           type="button"
                           onClick={() => handleAddSingle(ex, idx)}
-                          className="h-7 px-2.5 rounded-full bg-[#10B981] hover:bg-[#34D399] text-[#061210] text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer active:scale-95 transition-colors"
+                          className="h-7 px-2.5 rounded-lg bg-[#181B23] hover:bg-[#1E222D] border border-white/[0.10] hover:border-[#F97316] text-[#F5F5F7] text-[11px] font-medium flex items-center gap-1 cursor-pointer active:scale-95 transition-colors"
                         >
-                          <Plus className="w-3 h-3 stroke-[2.5]" />
+                          <Plus className="w-3.5 h-3.5 text-[#F97316]" strokeWidth={1.75} />
                           Add
                         </button>
                       )}
@@ -425,17 +425,18 @@ export default function AICoachCard({
                         type="button"
                         onClick={() => toggleCard(idx)}
                         aria-expanded={isOpen}
-                        className={`h-7 inline-flex items-center gap-0.5 px-2 rounded-full text-[10px] font-bold border cursor-pointer transition-colors ${
+                        className={`h-7 inline-flex items-center gap-1 px-2 rounded-lg text-[11px] font-medium border cursor-pointer transition-colors ${
                           isOpen
-                            ? 'bg-orange-500/15 border-orange-500/40 text-[#F97316]'
-                            : 'bg-[#0F211F] border-white/10 text-[#86A89E] hover:text-[#F2FBF7]'
+                            ? 'bg-[#181B23] border-orange-500/45 text-[#F97316]'
+                            : 'bg-[#12141A] border-white/[0.08] text-[#949BA8] hover:text-[#F5F5F7]'
                         }`}
                       >
                         How-to
                         <ChevronDown
-                          className={`w-3 h-3 transition-transform duration-200 ease-athletic ${
+                          className={`w-3.5 h-3.5 transition-transform duration-200 ease-athletic ${
                             isOpen ? 'rotate-180' : ''
                           }`}
+                          strokeWidth={1.75}
                         />
                       </button>
                     </div>
@@ -455,14 +456,14 @@ export default function AICoachCard({
               setPlan(null);
               onLoadPlan(exercisesToLoad);
             }}
-            className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150"
+            className="w-full h-11 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150"
           >
-            <ArrowDownToLine className="w-4 h-4" />
-            Load All Into Today’s Log
+            <ArrowDownToLine className="w-4 h-4" strokeWidth={1.75} />
+            Load all into today’s log
           </button>
           {plan.modelUsed && (
             <div className="flex items-center justify-end">
-              <span className="px-2 py-0.5 rounded-full bg-[#091514] border border-white/[0.08] font-mono-nums text-[9px] text-[#86A89E]">
+              <span className="px-2 py-0.5 rounded-md bg-[#090A0D] border border-white/[0.08] font-mono-nums text-[11px] text-[#949BA8]">
                 {plan.modelUsed}
               </span>
             </div>

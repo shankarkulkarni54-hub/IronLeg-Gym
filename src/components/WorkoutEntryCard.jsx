@@ -24,7 +24,7 @@ import { inferEquipmentFromName } from '../data/exercises';
 
 const SET_TYPES = [
   { code: 'N', label: 'Normal', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/35' },
-  { code: 'W', label: 'Warm-up', cls: 'bg-[#152C29] text-[#86A89E] border-white/15' },
+  { code: 'W', label: 'Warm-up', cls: 'bg-[#181B23] text-[#949BA8] border-white/15' },
   { code: 'D', label: 'Drop', cls: 'bg-violet-500/15 text-violet-300 border-violet-500/35' },
   { code: 'F', label: 'Failure', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35' },
 ];
@@ -151,11 +151,11 @@ export default function WorkoutEntryCard({
 
   return (
     <article
-      className={`transition-[background-color,border-color] duration-150 ease-athletic rounded-2xl p-3.5 ${
+      className={`transition-[background-color,border-color] duration-150 ease-athletic rounded-2xl p-4 ${
         isExpanded
-          ? 'bg-[#132825] border border-[#F97316]/50'
+          ? 'bg-[#14171F] border border-[#F97316]/50'
           : isTop
-            ? 'surface-elevated border-l-4 border-l-[#F97316]'
+            ? 'surface-card border-l-4 border-l-[#F97316]'
             : 'surface-card'
       }`}
     >
@@ -186,12 +186,12 @@ export default function WorkoutEntryCard({
                 </span>
               )}
               {tracking === 'weight_reps' && best1RM > 0 && (
-                <span className="font-mono-nums text-[10px] font-semibold text-[#86A89E]">
+                <span className="font-mono-nums text-[10px] font-semibold text-[#949BA8]">
                   1RM {best1RM}kg
                 </span>
               )}
             </div>
-            <h3 className="text-[15px] font-bold text-[#F2FBF7] leading-snug mt-0.5 break-words">
+            <h3 className="text-[15px] font-bold text-[#F5F5F7] leading-snug mt-0.5 break-words">
               {entry.exerciseName}
             </h3>
           </div>
@@ -201,7 +201,7 @@ export default function WorkoutEntryCard({
           <button
             type="button"
             onClick={() => setIsExpanded((v) => !v)}
-            className="w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#F2FBF7] flex items-center justify-center cursor-pointer active:scale-95 transition-transform duration-150 ease-athletic"
+            className="w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#F5F5F7] flex items-center justify-center cursor-pointer active:scale-95 transition-transform duration-150 ease-athletic"
             aria-label={isExpanded ? 'Collapse exercise' : 'Expand exercise'}
           >
             <ChevronDown
@@ -214,7 +214,7 @@ export default function WorkoutEntryCard({
             <button
               type="button"
               onClick={() => onDeleteEntry(entry.id)}
-              className="w-9 h-9 rounded-full text-[#86A89E] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+              className="w-9 h-9 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
               aria-label="Remove exercise"
             >
               <Trash2 className="w-4 h-4" />
@@ -227,15 +227,15 @@ export default function WorkoutEntryCard({
       <button
         type="button"
         onClick={() => setIsExpanded((v) => !v)}
-        className="mt-2.5 w-full px-3 py-2 rounded-xl bg-[#091514]/75 border border-white/[0.06] flex items-center justify-between gap-2 text-left cursor-pointer hover:border-white/15 transition-colors"
+        className="mt-2.5 w-full px-3 py-2 rounded-xl bg-[#090A0D]/75 border border-white/[0.06] flex items-center justify-between gap-2 text-left cursor-pointer hover:border-white/15 transition-colors"
       >
-        <div className="flex items-center gap-1.5 text-[11px] text-[#86A89E] min-w-0">
-          <span className="text-[#F2FBF7]/85 font-semibold">{entry.muscleGroup}</span>
+        <div className="flex items-center gap-1.5 text-[11px] text-[#949BA8] min-w-0">
+          <span className="text-[#F5F5F7]/85 font-semibold">{entry.muscleGroup}</span>
           <span>•</span>
           <span>{equipmentLabel}</span>
         </div>
 
-        <div className="font-mono-nums text-[11px] font-bold text-[#F2FBF7] shrink-0 whitespace-nowrap">
+        <div className="font-mono-nums text-[11px] font-bold text-[#F5F5F7] shrink-0 whitespace-nowrap">
           {entry.sets.length} sets
           {tracking === 'weight_reps' && maxWeight > 0 ? ` • ${maxWeight}kg` : ''}
           {tracking === 'weight_reps' && volume > 0
@@ -246,16 +246,16 @@ export default function WorkoutEntryCard({
 
       {/* Expanded Drawer */}
       {isExpanded && (
-        <div className="mt-3 pt-3 border-t border-white/[0.08] space-y-3">
+        <div className="animate-panel-enter mt-3 pt-3 border-t border-white/[0.08] space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="inline-flex rounded-full bg-[#091514] p-0.5 border border-white/10">
+            <div className="inline-flex rounded-full bg-[#090A0D] p-0.5 border border-white/10">
               <button
                 type="button"
                 onClick={() => setMode('sets')}
                 className={`flex items-center gap-1 px-3 h-8 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                   mode === 'sets'
-                    ? 'bg-[#F97316] text-[#091514]'
-                    : 'text-[#86A89E] hover:text-[#F2FBF7]'
+                    ? 'bg-[#F97316] text-[#090A0D]'
+                    : 'text-[#949BA8] hover:text-[#F5F5F7]'
                 }`}
               >
                 <ListOrdered className="w-3.5 h-3.5" />
@@ -266,8 +266,8 @@ export default function WorkoutEntryCard({
                 onClick={() => setMode('quick')}
                 className={`flex items-center gap-1 px-3 h-8 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                   mode === 'quick'
-                    ? 'bg-[#F97316] text-[#091514]'
-                    : 'text-[#86A89E] hover:text-[#F2FBF7]'
+                    ? 'bg-[#F97316] text-[#090A0D]'
+                    : 'text-[#949BA8] hover:text-[#F5F5F7]'
                 }`}
               >
                 <Zap className="w-3.5 h-3.5" />
@@ -279,7 +279,7 @@ export default function WorkoutEntryCard({
               <button
                 type="button"
                 onClick={handleCopyLast}
-                className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#091514] border border-white/10 text-[11px] font-bold text-orange-300 hover:border-orange-500/40 cursor-pointer active:scale-95 transition-transform"
+                className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#090A0D] border border-white/10 text-[11px] font-bold text-orange-300 hover:border-orange-500/40 cursor-pointer active:scale-95 transition-transform"
                 title={`Copy sets from ${prevSession.date}`}
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -289,11 +289,11 @@ export default function WorkoutEntryCard({
           </div>
 
           {mode === 'quick' ? (
-            <div className="bg-[#091514] border border-white/10 rounded-xl p-3 space-y-3">
+            <div className="bg-[#090A0D] border border-white/10 rounded-xl p-3 space-y-3">
               <div className="grid grid-cols-3 gap-2">
                 {tracking === 'weight_reps' && (
                   <div>
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
                       Weight (kg)
                     </label>
                     <input
@@ -301,7 +301,7 @@ export default function WorkoutEntryCard({
                       step="0.5"
                       value={quickWeight}
                       onChange={(e) => setQuickWeight(e.target.value)}
-                      className="w-full h-11 px-2 rounded-xl bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                      className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                     />
                   </div>
                 )}
@@ -309,7 +309,7 @@ export default function WorkoutEntryCard({
                 {tracking !== 'duration_distance' ? (
                   <>
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
                         Sets
                       </label>
                       <input
@@ -318,11 +318,11 @@ export default function WorkoutEntryCard({
                         max="20"
                         value={quickSets}
                         onChange={(e) => setQuickSets(e.target.value)}
-                        className="w-full h-11 px-2 rounded-xl bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
                         Reps
                       </label>
                       <input
@@ -330,14 +330,14 @@ export default function WorkoutEntryCard({
                         min="1"
                         value={quickReps}
                         onChange={(e) => setQuickReps(e.target.value)}
-                        className="w-full h-11 px-2 rounded-xl bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                       />
                     </div>
                   </>
                 ) : (
                   <>
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
                         Duration (min)
                       </label>
                       <input
@@ -345,11 +345,11 @@ export default function WorkoutEntryCard({
                         step="1"
                         value={quickReps}
                         onChange={(e) => setQuickReps(e.target.value)}
-                        className="w-full h-11 px-2 rounded-xl bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
                         Distance (km)
                       </label>
                       <input
@@ -357,11 +357,11 @@ export default function WorkoutEntryCard({
                         step="0.1"
                         value={quickDistance}
                         onChange={(e) => setQuickDistance(e.target.value)}
-                        className="w-full h-11 px-2 rounded-xl bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
                         Rounds
                       </label>
                       <input
@@ -369,7 +369,7 @@ export default function WorkoutEntryCard({
                         min="1"
                         value={quickSets}
                         onChange={(e) => setQuickSets(e.target.value)}
-                        className="w-full h-11 px-2 rounded-xl bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                       />
                     </div>
                   </>
@@ -379,7 +379,7 @@ export default function WorkoutEntryCard({
               <button
                 type="button"
                 onClick={handleApplyQuick}
-                className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-xs uppercase tracking-wider cursor-pointer active:scale-[0.98] transition-transform"
+                className="w-full h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-xs uppercase tracking-wider cursor-pointer active:scale-[0.98] transition-transform"
               >
                 {tracking === 'weight_reps'
                   ? `Apply ${quickWeight} kg × ${quickSets} × ${quickReps}`
@@ -390,7 +390,7 @@ export default function WorkoutEntryCard({
             </div>
           ) : (
             <div className="space-y-1.5">
-              <div className="grid grid-cols-12 gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#86A89E]">
+              <div className="grid grid-cols-12 gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#949BA8]">
                 <div className="col-span-2 text-center">Set</div>
                 {tracking === 'weight_reps' && (
                   <>
@@ -415,7 +415,7 @@ export default function WorkoutEntryCard({
                 return (
                   <div
                     key={s.id}
-                    className="grid grid-cols-12 gap-1.5 items-center p-1 rounded-xl bg-[#091514]"
+                    className="grid grid-cols-12 gap-1.5 items-center p-1 rounded-xl bg-[#090A0D]"
                   >
                     <div className="col-span-2 flex items-center justify-center">
                       <button
@@ -440,7 +440,7 @@ export default function WorkoutEntryCard({
                                 weight: e.target.value === '' ? '' : Number(e.target.value),
                               })
                             }
-                            className="w-full h-11 px-2 rounded-lg bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                            className="w-full h-11 px-2 rounded-lg bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                           />
                         </div>
                         <div className="col-span-4">
@@ -452,7 +452,7 @@ export default function WorkoutEntryCard({
                                 reps: e.target.value === '' ? '' : Number(e.target.value),
                               })
                             }
-                            className="w-full h-11 px-2 rounded-lg bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                            className="w-full h-11 px-2 rounded-lg bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                           />
                         </div>
                       </>
@@ -468,7 +468,7 @@ export default function WorkoutEntryCard({
                               reps: e.target.value === '' ? '' : Number(e.target.value),
                             })
                           }
-                          className="w-full h-11 px-2 rounded-lg bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                          className="w-full h-11 px-2 rounded-lg bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                         />
                       </div>
                     )}
@@ -485,7 +485,7 @@ export default function WorkoutEntryCard({
                                 reps: e.target.value === '' ? '' : Number(e.target.value),
                               })
                             }
-                            className="w-full h-11 px-2 rounded-lg bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                            className="w-full h-11 px-2 rounded-lg bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                           />
                         </div>
                         <div className="col-span-4">
@@ -498,7 +498,7 @@ export default function WorkoutEntryCard({
                                 distance: e.target.value === '' ? '' : Number(e.target.value),
                               })
                             }
-                            className="w-full h-11 px-2 rounded-lg bg-[#132825] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F2FBF7] focus:outline-none focus:border-[#F97316]"
+                            className="w-full h-11 px-2 rounded-lg bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                           />
                         </div>
                       </>
@@ -508,7 +508,7 @@ export default function WorkoutEntryCard({
                       <button
                         type="button"
                         onClick={() => removeSet(s.id)}
-                        className="w-8 h-11 rounded-lg text-[#86A89E] hover:text-rose-400 flex items-center justify-center cursor-pointer"
+                        className="w-8 h-11 rounded-lg text-[#949BA8] hover:text-rose-400 flex items-center justify-center cursor-pointer"
                         aria-label="Delete set"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -521,7 +521,7 @@ export default function WorkoutEntryCard({
               <button
                 type="button"
                 onClick={addSet}
-                className="w-full h-11 rounded-full bg-[#091514] border border-dashed border-white/15 hover:border-[#F97316]/60 text-xs font-bold text-[#86A89E] hover:text-orange-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99] transition-colors"
+                className="w-full h-11 rounded-full bg-[#090A0D] border border-dashed border-white/15 hover:border-[#F97316]/60 text-xs font-bold text-[#949BA8] hover:text-orange-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99] transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 Add Set

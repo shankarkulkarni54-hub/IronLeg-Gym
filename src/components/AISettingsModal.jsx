@@ -106,10 +106,10 @@ export default function AISettingsModal({ onClose, onSaved }) {
               <KeyRound className="w-4 h-4 text-[#F97316]" />
             </div>
             <div>
-              <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
+              <h2 className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F5F5F7] leading-none">
                 AI Settings
               </h2>
-              <p className="text-xs text-[#86A89E] mt-0.5">
+              <p className="text-xs text-[#949BA8] mt-0.5">
                 15s failover: Gemini → Groq → OpenRouter
               </p>
             </div>
@@ -117,15 +117,15 @@ export default function AISettingsModal({ onClose, onSaved }) {
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-[#091514] border border-white/10 flex items-center justify-center text-[#86A89E] hover:text-[#F2FBF7] cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#949BA8] hover:text-[#F5F5F7] cursor-pointer"
             aria-label="Close AI Settings"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-xs text-[#86A89E] leading-relaxed">
-          Keys are saved locally in this browser (<code className="text-[#F2FBF7]">localStorage</code>). If Gemini is slow or rate-limited, IronLeg automatically fails over to your backup keys.
+        <p className="text-xs text-[#949BA8] leading-relaxed">
+          Keys are saved locally in this browser (<code className="text-[#F5F5F7]">localStorage</code>). If Gemini is slow or rate-limited, IronLeg automatically fails over to your backup keys.
         </p>
 
         <form onSubmit={handleSave} className="space-y-3">
@@ -133,7 +133,7 @@ export default function AISettingsModal({ onClose, onSaved }) {
             const visible = showVisible[field.id];
             return (
               <div key={field.id}>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#86A89E] mb-1.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1.5">
                   {field.label}
                 </label>
                 <div className="relative">
@@ -142,14 +142,14 @@ export default function AISettingsModal({ onClose, onSaved }) {
                     placeholder={field.placeholder}
                     value={field.value}
                     onChange={(e) => field.onChange(e.target.value)}
-                    className="w-full h-11 pl-3.5 pr-11 rounded-xl bg-[#091514] border border-white/10 text-sm font-mono-nums text-[#F2FBF7] placeholder-[#86A89E]/50 focus:outline-none focus:border-[#F97316]"
+                    className="w-full h-11 pl-3.5 pr-11 rounded-xl bg-[#090A0D] border border-white/10 text-sm font-mono-nums text-[#F5F5F7] placeholder-[#949BA8]/50 focus:outline-none focus:border-[#F97316]"
                   />
                   <button
                     type="button"
                     onClick={() =>
                       setShowVisible((prev) => ({ ...prev, [field.id]: !prev[field.id] }))
                     }
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[#86A89E] hover:text-[#F2FBF7] cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[#949BA8] hover:text-[#F5F5F7] cursor-pointer"
                     aria-label={visible ? `Hide ${field.label}` : `Show ${field.label}`}
                   >
                     {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -161,7 +161,7 @@ export default function AISettingsModal({ onClose, onSaved }) {
                       type="button"
                       onClick={handleTestGemini}
                       disabled={testing || !geminiKey.trim()}
-                      className="w-full h-9 rounded-xl bg-[#091514] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] disabled:opacity-50"
+                      className="w-full h-9 rounded-xl bg-[#090A0D] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] disabled:opacity-50"
                     >
                       {testing ? (
                         <>
@@ -183,13 +183,13 @@ export default function AISettingsModal({ onClose, onSaved }) {
                     )}
 
                     {testResults && (
-                      <div className="p-2.5 rounded-xl bg-[#091514] border border-white/10 space-y-1.5">
+                      <div className="p-2.5 rounded-xl bg-[#090A0D] border border-white/10 space-y-1.5">
                         {testResults.map((r) => (
                           <div
                             key={r.model}
                             className="flex items-start justify-between gap-2 text-[11px]"
                           >
-                            <span className="font-mono-nums font-bold text-[#F2FBF7] shrink-0">
+                            <span className="font-mono-nums font-bold text-[#F5F5F7] shrink-0">
                               {r.model}
                             </span>
                             <span
@@ -212,7 +212,7 @@ export default function AISettingsModal({ onClose, onSaved }) {
           <div className="flex items-center gap-2 pt-1">
             <button
               type="submit"
-              className="flex-1 h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+              className="flex-1 h-11 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
             >
               <Check className="w-4 h-4" />
               Save Keys
@@ -221,7 +221,7 @@ export default function AISettingsModal({ onClose, onSaved }) {
               <button
                 type="button"
                 onClick={handleClear}
-                className="w-11 h-11 rounded-full bg-[#091514] border border-white/10 text-[#86A89E] hover:text-rose-400 flex items-center justify-center cursor-pointer"
+                className="w-11 h-11 rounded-full bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-rose-400 flex items-center justify-center cursor-pointer"
                 title="Clear all saved API keys"
                 aria-label="Clear all saved API keys"
               >

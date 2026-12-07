@@ -12,6 +12,8 @@ import {
   Undo2,
   Sparkles,
   ShieldAlert,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { DEFAULT_EXERCISES, inferEquipmentFromName } from './data/exercises';
 import {
@@ -39,6 +41,7 @@ import {
   estimateDailyCalories,
   generateId,
   getBackSubPartsHit,
+  getFrontSubPartsHit,
   isExercisePR,
   toDateKey,
 } from './utils/workoutMath';
@@ -55,6 +58,22 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('log'); // 'log' | 'coach' | 'intel' | 'history' | 'lifts'
   const [selectedDate, setSelectedDate] = useState(() => toDateKey());
   const [muscleFilter, setMuscleFilter] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('ironleg_theme_v1') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('ironleg_theme_v1', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
 
   // Offline-first state
   const [logsByDate, setLogsByDate] = useState(() => loadLocalLogs());
@@ -390,6 +409,11 @@ export default function App() {
     [currentDayEntries]
   );
 
+  const frontSubParts = useMemo(
+    () => getFrontSubPartsHit(currentDayEntries),
+    [currentDayEntries]
+  );
+
   const isDayCompleted = useMemo(
     () =>
       currentDayEntries.length > 0 &&
@@ -703,11 +727,11 @@ export default function App() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="min-h-screen bg-[#091514] text-[#F2FBF7] flex flex-col"
+      className="min-h-screen bg-[#090A0D] text-[#F5F5F7] flex flex-col"
     >
       {(pullDistance > 10 || isRefreshing) && (
         <div
-          className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] bg-[#091514] overflow-hidden transition-all"
+          className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] bg-[#090A0D] overflow-hidden transition-all"
           style={{ height: isRefreshing ? 40 : Math.min(48, pullDistance) }}
         >
           <RefreshCw
@@ -723,15 +747,15 @@ export default function App() {
         </div>
       )}
       {/* Top App Bar */}
-      <header className="sticky top-0 z-30 bg-[#091514]/92 backdrop-blur-md border-b border-white/[0.08] px-3.5 py-3">
-        <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-[#090A0D]/95 backdrop-blur-md border-b border-white/[0.08] px-4 py-3">
+        <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#F97316] flex items-center justify-center shrink-0">
-              <Dumbbell className="w-5 h-5 text-[#091514] stroke-[2.5]" />
+            <div className="w-9 h-9 rounded-lg bg-[#181B23] border border-white/[0.08] flex items-center justify-center shrink-0">
+              <Dumbbell className="w-4 h-4 text-[#F97316]" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-2xl font-extrabold uppercase tracking-wider text-[#F2FBF7] leading-none">
-                IRONLEG
+              <h1 className="text-base font-semibold tracking-tight text-[#F5F5F7] leading-none">
+                IronLeg
               </h1>
               <button
                 type="button"
@@ -741,71 +765,83 @@ export default function App() {
                   }
                 }}
                 title={syncState === 'error' ? syncError : undefined}
-                className={`flex items-center gap-1.5 mt-0.5 text-left ${
+                className={`flex items-center gap-1.5 mt-1 text-left ${
                   syncState === 'error' ? 'cursor-pointer' : 'cursor-default'
                 }`}
               >
                 {syncState === 'offline' ? (
-                  <CloudOff className="w-3 h-3 text-[#86A89E]" />
+                  <CloudOff className="w-3 h-3 text-[#949BA8]" strokeWidth={1.75} />
                 ) : (
                   <Cloud
                     className={`w-3 h-3 ${
                       syncState === 'error' ? 'text-rose-400' : 'text-emerald-400'
                     }`}
+                    strokeWidth={1.75}
                   />
                 )}
                 <span
-                  className={`text-[10px] font-bold uppercase tracking-wider ${
+                  className={`text-[11px] font-medium ${
                     syncState === 'error'
                       ? 'text-rose-400 underline decoration-dotted'
                       : syncState === 'synced'
                         ? 'text-emerald-400'
-                        : 'text-[#86A89E]'
+                        : 'text-[#949BA8]'
                   }`}
                 >
                   {syncState === 'offline'
-                    ? 'Offline Mode'
+                    ? 'Offline'
                     : syncState === 'syncing'
-                      ? 'Syncing...'
+                      ? 'Syncing'
                       : syncState === 'error'
-                        ? 'Sync Error'
+                        ? 'Sync error'
                         : syncState === 'local'
-                          ? 'Local Only'
+                          ? 'Local only'
                           : 'Synced'}
                 </span>
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={refreshFromSupabase}
               disabled={syncState === 'syncing'}
-              className={`h-9 px-3 rounded-full border flex items-center gap-1.5 text-xs font-bold cursor-pointer active:scale-95 transition-colors ${
+              className={`h-9 px-3 rounded-lg border flex items-center gap-1.5 text-xs font-medium cursor-pointer active:scale-95 transition-colors ${
                 syncState === 'error'
                   ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                  : 'bg-[#0F211F] border-white/10 text-[#F2FBF7] hover:border-orange-500/45'
+                  : 'bg-[#12141A] border-white/[0.08] text-[#F5F5F7] hover:bg-[#181B23]'
               } disabled:opacity-60`}
               title="Push local data to Supabase and pull cloud data"
             >
-              <CloudUpload
-                className={`w-3.5 h-3.5 text-[#F97316] ${syncState === 'syncing' ? 'animate-pulse' : ''}`}
-              />
-              <span className="text-[11px] whitespace-nowrap">
-                {syncState === 'syncing' ? 'Syncing...' : 'Sync to Cloud'}
+              <CloudUpload className="w-4 h-4 text-[#949BA8]" strokeWidth={1.75} />
+              <span className="whitespace-nowrap">
+                {syncState === 'syncing' ? 'Syncing' : 'Sync'}
               </span>
             </button>
             <button
               type="button"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              className="w-9 h-9 rounded-lg bg-[#12141A] border border-white/[0.08] text-[#949BA8] hover:text-[#F5F5F7] hover:bg-[#181B23] flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4" strokeWidth={1.75} />
+              ) : (
+                <Moon className="w-4 h-4" strokeWidth={1.75} />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setShowAISettings(true)}
-              className="w-9 h-9 rounded-full bg-[#0F211F] border border-white/10 text-[#F2FBF7] hover:border-orange-500/45 flex items-center justify-center cursor-pointer active:scale-95 relative"
-              title="AI Settings (Gemini API Key)"
+              className="w-9 h-9 rounded-lg bg-[#12141A] border border-white/[0.08] text-[#949BA8] hover:text-[#F5F5F7] hover:bg-[#181B23] flex items-center justify-center cursor-pointer active:scale-95 transition-colors relative"
+              title="AI Settings"
               aria-label="AI Settings"
             >
-              <KeyRound className="w-4 h-4 text-[#F97316]" />
+              <KeyRound className="w-4 h-4" strokeWidth={1.75} />
               {hasLocalAIKey && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#091514] absolute top-1 right-1" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#090A0D] absolute top-1.5 right-1.5" />
               )}
             </button>
           </div>
@@ -826,6 +862,7 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1">
+        <div key={activeTab} className="animate-tab-enter">
         {activeTab === 'log' && (
           <>
             <DateStrip
@@ -840,15 +877,15 @@ export default function App() {
             <div className="pb-40">
               {/* Session Completed Header Banner when marked done */}
               {isDayCompleted && (
-                <div className="max-w-xl mx-auto px-4 pt-3">
-                  <div className="rounded-2xl bg-emerald-500/12 border border-emerald-500/35 px-4 py-3 flex items-center justify-between gap-3">
+                <div className="max-w-xl mx-auto px-4 pt-3 animate-panel-enter">
+                  <div className="rounded-2xl bg-[#12141A] border border-emerald-500/30 px-4 py-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" strokeWidth={1.75} />
                       <div className="min-w-0">
-                        <div className="font-display text-lg font-extrabold uppercase tracking-wide text-emerald-300 leading-none">
-                          Session Completed
+                        <div className="text-sm font-semibold text-emerald-300 leading-none">
+                          Session completed
                         </div>
-                        <p className="text-[11px] text-[#86A89E] mt-0.5 truncate">
+                        <p className="font-mono-nums text-[11px] text-[#949BA8] mt-1 truncate">
                           {currentDayEntries.length} exercises • {dayStats.sets} sets • {dayStats.volume.toLocaleString()} kg
                         </p>
                       </div>
@@ -856,9 +893,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleToggleCompleteWorkout}
-                      className="h-9 px-3 rounded-full bg-[#091514] border border-white/10 text-xs font-bold text-[#F2FBF7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95"
+                      className="h-9 px-3 rounded-lg bg-[#090A0D] border border-white/[0.08] text-xs font-medium text-[#F5F5F7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-colors"
                     >
-                      <Undo2 className="w-3.5 h-3.5" />
+                      <Undo2 className="w-4 h-4 text-[#949BA8]" strokeWidth={1.75} />
                       Undo
                     </button>
                   </div>
@@ -869,6 +906,7 @@ export default function App() {
               <BodyMapSVG
                 selectedDate={selectedDate}
                 trainedMuscles={trainedMusclesToday}
+                trainedFrontSubParts={frontSubParts}
                 trainedBackSubParts={backSubParts}
                 selectedMuscle={muscleFilter}
                 onSelectMuscle={setMuscleFilter}
@@ -880,10 +918,10 @@ export default function App() {
               <div className="max-w-xl mx-auto px-4 pt-4 space-y-3">
                 {visibleEntries.length > 0 && (
                   <div className="flex items-center justify-between">
-                    <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F2FBF7]">
+                    <h2 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F5F5F7]">
                       {muscleFilter ? `${muscleFilter} Log` : 'Workout Log'}
                     </h2>
-                    <span className="font-mono-nums text-xs font-semibold text-[#86A89E]">
+                    <span className="font-mono-nums text-xs font-semibold text-[#949BA8]">
                       {visibleEntries.length} lift{visibleEntries.length === 1 ? '' : 's'}
                     </span>
                   </div>
@@ -891,14 +929,14 @@ export default function App() {
 
                 {visibleEntries.length === 0 ? (
                   <div className="border border-dashed border-white/10 rounded-3xl p-8 text-center space-y-3">
-                    <Dumbbell className="w-10 h-10 text-[#86A89E] mx-auto" />
+                    <Dumbbell className="w-10 h-10 text-[#949BA8] mx-auto" />
                     <div>
-                      <p className="text-sm font-bold text-[#F2FBF7]">
+                      <p className="text-sm font-bold text-[#F5F5F7]">
                         {muscleFilter
                           ? `No ${muscleFilter} exercises logged today`
                           : 'No exercises logged for this day'}
                       </p>
-                      <p className="text-xs text-[#86A89E] mt-1">
+                      <p className="text-xs text-[#949BA8] mt-1">
                         Tap "+ Add Lift" above or open the Coach tab for an AI plan.
                       </p>
                     </div>
@@ -906,7 +944,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setMuscleFilter(null)}
-                        className="px-4 h-10 rounded-full bg-white/[0.06] border border-white/10 text-[#F2FBF7] text-xs font-semibold cursor-pointer"
+                        className="px-4 h-10 rounded-full bg-white/[0.06] border border-white/10 text-[#F5F5F7] text-xs font-semibold cursor-pointer"
                       >
                         Show All Zones
                       </button>
@@ -935,10 +973,10 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleToggleCompleteWorkout}
-                      className="w-full h-13 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-display text-xl font-extrabold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150 ease-athletic shadow-lg shadow-emerald-500/20"
+                      className="w-full h-12 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/20 border border-emerald-500/35 text-emerald-300 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] transition-colors"
                     >
-                      <CheckCircle2 className="w-5 h-5 stroke-[2.5]" />
-                      Complete Workout
+                      <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} />
+                      Complete workout
                     </button>
                   </div>
                 )}
@@ -991,89 +1029,39 @@ export default function App() {
             onOpenAISettings={() => setShowAISettings(true)}
           />
         )}
+        </div>
       </main>
 
-      {/* Floating Glass Pill Bottom Navigation Dock */}
+      {/* Bottom Navigation Dock */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-20px)] max-w-md z-30 rounded-full bg-[#132825]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-1.5 py-1.5"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-2xl bg-[#12141A]/95 backdrop-blur-md border border-white/[0.08] p-1.5"
       >
         <div className="grid grid-cols-5 gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              setShowExercisePicker(false);
-              setActiveTab('log');
-            }}
-            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
-              activeTab === 'log' && !showExercisePicker
-                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
-                : 'text-[#86A89E] hover:text-[#F2FBF7]'
-            }`}
-          >
-            <Dumbbell className="w-4 h-4" />
-            Log
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowExercisePicker(false);
-              setActiveTab('coach');
-            }}
-            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
-              activeTab === 'coach' && !showExercisePicker
-                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
-                : 'text-[#86A89E] hover:text-[#F2FBF7]'
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            Coach
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowExercisePicker(false);
-              setActiveTab('intel');
-            }}
-            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
-              activeTab === 'intel' && !showExercisePicker
-                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
-                : 'text-[#86A89E] hover:text-[#F2FBF7]'
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" />
-            Intel
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowExercisePicker(false);
-              setActiveTab('history');
-            }}
-            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
-              activeTab === 'history' && !showExercisePicker
-                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
-                : 'text-[#86A89E] hover:text-[#F2FBF7]'
-            }`}
-          >
-            <CalendarDays className="w-4 h-4" />
-            History
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setShowExercisePicker(false);
-              setActiveTab('lifts');
-            }}
-            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
-              activeTab === 'lifts' || showExercisePicker
-                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
-                : 'text-[#86A89E] hover:text-[#F2FBF7]'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            Lifts
-          </button>
+          {[
+            { id: 'log', label: 'Log', Icon: Dumbbell, active: activeTab === 'log' && !showExercisePicker },
+            { id: 'coach', label: 'Coach', Icon: Sparkles, active: activeTab === 'coach' && !showExercisePicker },
+            { id: 'intel', label: 'Intel', Icon: ShieldAlert, active: activeTab === 'intel' && !showExercisePicker },
+            { id: 'history', label: 'History', Icon: CalendarDays, active: activeTab === 'history' && !showExercisePicker },
+            { id: 'lifts', label: 'Lifts', Icon: BookOpen, active: activeTab === 'lifts' || showExercisePicker },
+          ].map(({ id, label, Icon, active }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setShowExercisePicker(false);
+                setActiveTab(id);
+              }}
+              className={`h-12 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-athletic ${
+                active
+                  ? 'bg-[#F97316] text-[#090A0D] font-semibold'
+                  : 'text-[#949BA8] hover:text-[#F5F5F7]'
+              }`}
+            >
+              <Icon className="w-4 h-4" strokeWidth={1.75} />
+              <span>{label}</span>
+            </button>
+          ))}
         </div>
       </nav>
 

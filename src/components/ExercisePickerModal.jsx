@@ -189,16 +189,16 @@ export default function ExercisePickerModal({
     <div
       className={
         embedded
-          ? 'flex flex-col bg-[#091514] min-h-[calc(100vh-140px)] pb-24 max-w-xl mx-auto w-full'
-          : 'fixed inset-0 z-20 flex flex-col bg-[#091514] pb-24'
+          ? 'flex flex-col bg-[#090A0D] min-h-[calc(100vh-140px)] pb-24 max-w-xl mx-auto w-full'
+          : 'fixed inset-0 z-20 flex flex-col bg-[#090A0D] pb-24'
       }
     >
-      <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/[0.08] bg-[#0F211F]">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#12141A]">
         <div>
-          <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
-            {showCustomForm ? 'New Custom Lift' : 'Exercise Library'}
+          <h2 className="text-base font-semibold text-[#F5F5F7] leading-none">
+            {showCustomForm ? 'New custom lift' : 'Exercise library'}
           </h2>
-          <p className="text-xs text-[#86A89E] font-mono-nums mt-0.5">
+          <p className="text-xs text-[#949BA8] font-mono-nums mt-1">
             {showCustomForm
               ? 'Add a movement to your personal library'
               : `${filtered.length} of ${exercises.length} movements`}
@@ -209,9 +209,9 @@ export default function ExercisePickerModal({
             <button
               type="button"
               onClick={() => setShowCustomForm(true)}
-              className="flex items-center gap-1.5 px-3 h-10 rounded-xl bg-[#F97316] text-[#091514] text-xs font-extrabold uppercase tracking-wider cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 px-3 h-9 rounded-lg bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] text-xs font-semibold cursor-pointer active:scale-95 transition-colors"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" strokeWidth={2} />
               Custom
             </button>
           )}
@@ -219,9 +219,9 @@ export default function ExercisePickerModal({
             <button
               type="button"
               onClick={showCustomForm ? () => setShowCustomForm(false) : onClose}
-              className="w-10 h-10 rounded-xl bg-[#152C29] border border-white/10 flex items-center justify-center text-[#F2FBF7] cursor-pointer"
+              className="w-9 h-9 rounded-lg bg-[#181B23] border border-white/[0.08] flex items-center justify-center text-[#F5F5F7] cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" strokeWidth={1.75} />
             </button>
           )}
         </div>
@@ -230,7 +230,7 @@ export default function ExercisePickerModal({
       {showCustomForm ? (
         <form onSubmit={handleCreateCustom} className="flex-1 overflow-y-auto p-4 space-y-5 max-w-lg mx-auto w-full">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#949BA8] mb-2">
               Exercise Name
             </label>
             <input
@@ -240,12 +240,12 @@ export default function ExercisePickerModal({
               placeholder="e.g., Landmine Press"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
-              className="w-full h-12 px-4 rounded-xl bg-[#0F211F] border border-white/10 text-[#F2FBF7] placeholder-[#86A89E]/60 focus:outline-none focus:border-[#F97316]"
+              className="w-full h-12 px-4 rounded-xl bg-[#12141A] border border-white/10 text-[#F5F5F7] placeholder-[#949BA8]/60 focus:outline-none focus:border-[#F97316]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#949BA8] mb-2">
               Muscle Group
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -257,7 +257,7 @@ export default function ExercisePickerModal({
                   className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
                     customMuscle === m
                       ? 'bg-orange-500/20 border-[#F97316] text-orange-300'
-                      : 'bg-[#0F211F] border-white/10 text-[#86A89E]'
+                      : 'bg-[#12141A] border-white/10 text-[#949BA8]'
                   }`}
                 >
                   {m}
@@ -267,7 +267,7 @@ export default function ExercisePickerModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#949BA8] mb-2">
               Equipment
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -279,7 +279,7 @@ export default function ExercisePickerModal({
                   className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
                     customEquipment === eq
                       ? 'bg-orange-500/20 border-[#F97316] text-orange-300'
-                      : 'bg-[#0F211F] border-white/10 text-[#86A89E]'
+                      : 'bg-[#12141A] border-white/10 text-[#949BA8]'
                   }`}
                 >
                   {eq}
@@ -289,7 +289,7 @@ export default function ExercisePickerModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-[#86A89E] mb-2">
+            <label className="block text-xs font-bold uppercase tracking-wider text-[#949BA8] mb-2">
               Tracking Type
             </label>
             <div className="space-y-2">
@@ -301,11 +301,11 @@ export default function ExercisePickerModal({
                   className={`w-full h-12 px-4 rounded-xl border flex items-center justify-between text-sm font-semibold cursor-pointer ${
                     customTracking === t.id
                       ? 'bg-orange-500/15 border-[#F97316] text-orange-300'
-                      : 'bg-[#0F211F] border-white/10 text-[#F2FBF7]'
+                      : 'bg-[#12141A] border-white/10 text-[#F5F5F7]'
                   }`}
                 >
                   <span>{t.label}</span>
-                  <span className="text-xs text-[#86A89E]">{t.short}</span>
+                  <span className="text-xs text-[#949BA8]">{t.short}</span>
                 </button>
               ))}
             </div>
@@ -313,7 +313,7 @@ export default function ExercisePickerModal({
 
           <button
             type="submit"
-            className="w-full h-12 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+            className="w-full h-12 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
           >
             <Check className="w-4 h-4" />
             Save & Add to Workout
@@ -321,17 +321,17 @@ export default function ExercisePickerModal({
         </form>
       ) : (
         <>
-          <div className="p-3.5 space-y-2.5 bg-[#091514] border-b border-white/[0.08]">
+          <div className="p-4 space-y-3 bg-[#090A0D] border-b border-white/[0.08]">
             {/* Search + Camera Scan Button */}
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#86A89E] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#949BA8] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
                 <input
                   type="text"
-                  placeholder="Search 70+ exercises..."
+                  placeholder="Search exercises"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#0F211F] border border-white/10 text-sm text-[#F2FBF7] placeholder-[#86A89E]/60 focus:outline-none focus:border-[#F97316]"
+                  className="w-full h-10 pl-9 pr-4 rounded-xl bg-[#12141A] border border-white/[0.08] text-sm text-[#F5F5F7] placeholder-[#949BA8]/60 focus:outline-none focus:border-[#F97316]"
                 />
               </div>
               <input
@@ -346,20 +346,20 @@ export default function ExercisePickerModal({
                 type="button"
                 onClick={() => setShowScannerPanel((prev) => !prev)}
                 disabled={scanLoading}
-                className={`h-11 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-colors ${
+                className={`h-10 px-3 rounded-xl border text-xs font-medium flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-60 transition-colors ${
                   showScannerPanel
-                    ? 'bg-[#F97316] border-[#F97316] text-[#091514]'
-                    : 'bg-[#152C29] border-orange-500/35 hover:border-[#F97316] text-orange-300'
+                    ? 'bg-[#F97316] border-[#F97316] text-[#090A0D] font-semibold'
+                    : 'bg-[#12141A] border-white/[0.08] hover:border-[#F97316] text-[#F5F5F7]'
                 }`}
                 title="Scan a machine or describe what you'll do"
               >
                 {scanLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.75} />
                 ) : (
-                  <Camera className="w-4 h-4" />
+                  <Camera className="w-4 h-4 text-[#F97316]" strokeWidth={1.75} />
                 )}
                 <span className="whitespace-nowrap">
-                  {scanLoading ? 'Analyzing...' : 'Scan / AI'}
+                  {scanLoading ? 'Analyzing' : 'Scan / AI'}
                 </span>
               </button>
             </div>
@@ -374,7 +374,7 @@ export default function ExercisePickerModal({
                   <button
                     type="button"
                     onClick={resetScanner}
-                    className="w-7 h-7 rounded-full bg-[#091514] text-[#86A89E] hover:text-[#F2FBF7] flex items-center justify-center cursor-pointer"
+                    className="w-7 h-7 rounded-full bg-[#090A0D] text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center cursor-pointer"
                     aria-label="Close AI advisor"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -386,7 +386,7 @@ export default function ExercisePickerModal({
                   value={scanDescription}
                   onChange={(e) => setScanDescription(e.target.value)}
                   placeholder="Describe what you'll do (optional) — e.g. lie on incline bench on my belly and pull dumbbells for my back..."
-                  className="w-full px-3 py-2 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/60 focus:outline-none focus:border-[#F97316] resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-[#090A0D] border border-white/10 text-xs text-[#F5F5F7] placeholder-[#949BA8]/60 focus:outline-none focus:border-[#F97316] resize-none"
                 />
 
                 <div className="grid grid-cols-2 gap-2">
@@ -394,7 +394,7 @@ export default function ExercisePickerModal({
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
                     disabled={scanLoading}
-                    className="h-10 px-3 rounded-xl bg-[#091514] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
+                    className="h-10 px-3 rounded-xl bg-[#090A0D] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-50"
                   >
                     <Camera className="w-4 h-4 text-[#F97316] shrink-0" />
                     <span className="truncate">
@@ -405,7 +405,7 @@ export default function ExercisePickerModal({
                     type="button"
                     onClick={() => runAIScan()}
                     disabled={scanLoading || (!scanDescription.trim() && !scanImageData)}
-                    className="h-10 px-3 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#091514] text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-45"
+                    className="h-10 px-3 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-45"
                   >
                     {scanLoading ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -458,10 +458,10 @@ export default function ExercisePickerModal({
                           </span>
                         )}
                       </div>
-                      <div className="text-sm font-bold text-[#F2FBF7] truncate mt-0.5">
+                      <div className="text-sm font-bold text-[#F5F5F7] truncate mt-0.5">
                         {selectedScanName}
                       </div>
-                      <div className="text-[11px] text-[#86A89E]">
+                      <div className="text-[11px] text-[#949BA8]">
                         {scanResult.muscleGroup} • {scanResult.equipment}
                       </div>
                     </div>
@@ -472,7 +472,7 @@ export default function ExercisePickerModal({
                       setScanResult(null);
                       setScanPreview('');
                     }}
-                    className="w-8 h-8 rounded-full bg-[#091514] text-[#86A89E] hover:text-[#F2FBF7] flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-[#090A0D] text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center shrink-0 cursor-pointer"
                     aria-label="Dismiss scan result"
                   >
                     <X className="w-4 h-4" />
@@ -480,7 +480,7 @@ export default function ExercisePickerModal({
                 </div>
 
                 {scanResult.confidenceNote && (
-                  <p className="text-[11px] text-[#86A89E] leading-snug">
+                  <p className="text-[11px] text-[#949BA8] leading-snug">
                     {scanResult.confidenceNote}
                   </p>
                 )}
@@ -502,8 +502,8 @@ export default function ExercisePickerModal({
                         onClick={() => setSelectedScanName(alt)}
                         className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                           selectedScanName === alt
-                            ? 'bg-[#F97316] text-[#091514]'
-                            : 'bg-[#091514] border border-white/10 text-[#86A89E] hover:text-[#F2FBF7]'
+                            ? 'bg-[#F97316] text-[#090A0D]'
+                            : 'bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-[#F5F5F7]'
                         }`}
                       >
                         {alt}
@@ -514,7 +514,7 @@ export default function ExercisePickerModal({
                 <button
                   type="button"
                   onClick={handleAddScannedExercise}
-                  className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                  className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#090A0D] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                   Add to Today’s Log
@@ -530,8 +530,8 @@ export default function ExercisePickerModal({
                   onClick={() => setMuscleFilter(m)}
                   className={`px-3.5 h-8 rounded-full text-xs font-bold shrink-0 cursor-pointer transition-colors ${
                     muscleFilter === m
-                      ? 'bg-[#F97316] text-[#091514]'
-                      : 'bg-[#0F211F] text-[#86A89E] border border-white/10'
+                      ? 'bg-[#F97316] text-[#090A0D]'
+                      : 'bg-[#12141A] text-[#949BA8] border border-white/10'
                   }`}
                 >
                   {m}
@@ -547,8 +547,8 @@ export default function ExercisePickerModal({
                   onClick={() => setEquipmentFilter(eq)}
                   className={`px-3 h-7 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer transition-colors ${
                     equipmentFilter === eq
-                      ? 'bg-[#F2FBF7] text-[#091514]'
-                      : 'bg-[#0F211F] text-[#86A89E] border border-white/10'
+                      ? 'bg-[#F5F5F7] text-[#090A0D]'
+                      : 'bg-[#12141A] text-[#949BA8] border border-white/10'
                   }`}
                 >
                   {eq}
@@ -560,8 +560,8 @@ export default function ExercisePickerModal({
           <div className="flex-1 overflow-y-auto p-3.5 space-y-2 pb-10">
             {filtered.length === 0 ? (
               <div className="text-center py-12">
-                <Dumbbell className="w-10 h-10 text-[#86A89E] mx-auto mb-2" />
-                <p className="text-sm text-[#86A89E]">No exercises match your filters</p>
+                <Dumbbell className="w-10 h-10 text-[#949BA8] mx-auto mb-2" />
+                <p className="text-sm text-[#949BA8]">No exercises match your filters</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -586,19 +586,19 @@ export default function ExercisePickerModal({
                       onClick={() => onSelectExercise(ex)}
                       className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer active:scale-[0.99] transition-transform"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-[#152C29] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-[#F2FBF7] truncate">{ex.name}</span>
+                          <span className="text-sm font-bold text-[#F5F5F7] truncate">{ex.name}</span>
                           {ex.isCustom && (
                             <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold shrink-0">
                               CUSTOM
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-[#86A89E]">
+                        <div className="flex items-center gap-2 mt-0.5 text-xs text-[#949BA8]">
                           <span className="text-orange-300 font-semibold">{ex.muscleGroup}</span>
                           <span>•</span>
                           <span>{ex.equipment}</span>
@@ -612,7 +612,7 @@ export default function ExercisePickerModal({
                           onClick={() => onDeleteCustomExercise(ex.id)}
                           aria-label={`Delete custom exercise ${ex.name}`}
                           title="Delete custom exercise"
-                          className="w-9 h-9 rounded-xl bg-[#091514] border border-white/10 text-[#86A89E] hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+                          className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -621,7 +621,7 @@ export default function ExercisePickerModal({
                         type="button"
                         onClick={() => onSelectExercise(ex)}
                         aria-label={`Add ${ex.name} to workout`}
-                        className="w-9 h-9 rounded-xl bg-[#091514] border border-white/10 flex items-center justify-center text-[#F97316] hover:border-orange-500/45 cursor-pointer active:scale-95 transition-colors"
+                        className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#F97316] hover:border-orange-500/45 cursor-pointer active:scale-95 transition-colors"
                       >
                         <Plus className="w-4 h-4" />
                       </button>

@@ -294,18 +294,18 @@ export default function IntelTab({
   return (
     <div className="max-w-xl mx-auto px-4 pt-3 pb-36 space-y-3">
       {/* Header Banner */}
-      <section className="surface-card rounded-2xl p-3.5 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      <section className="surface-card rounded-2xl p-4 space-y-2">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-4 h-4 text-[#F97316]" />
+            <div className="w-9 h-9 rounded-lg bg-[#181B23] border border-white/[0.08] flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4 text-[#F97316]" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-extrabold uppercase tracking-wide text-[#F2FBF7] leading-none">
-                Personal Intelligence
+              <h2 className="text-base font-semibold text-[#F5F5F7] leading-none">
+                Personal intelligence
               </h2>
-              <p className="text-[11px] text-[#86A89E] mt-0.5 truncate">
-                {activeNoteCount} active note{activeNoteCount === 1 ? '' : 's'} • Wired to AI Coach
+              <p className="text-xs text-[#949BA8] mt-1 truncate">
+                {activeNoteCount} active note{activeNoteCount === 1 ? '' : 's'} • Wired to Coach
               </p>
             </div>
           </div>
@@ -323,10 +323,10 @@ export default function IntelTab({
                 setShowNoteForm(true);
               }
             }}
-            className="h-9 px-3 rounded-full bg-[#10B981] hover:bg-[#34D399] text-[#061210] font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all"
+            className="h-9 px-3 rounded-lg bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-semibold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-[transform,background-color] duration-150"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-            Add Note
+            <Plus className="w-4 h-4" strokeWidth={2} />
+            Add note
           </button>
         </div>
       </section>
@@ -335,19 +335,19 @@ export default function IntelTab({
       {showNoteForm && (
         <form
           onSubmit={handleSaveNote}
-          className="surface-elevated animate-panel-enter rounded-2xl p-3.5 space-y-2.5 border border-orange-500/35"
+          className="surface-elevated animate-panel-enter rounded-2xl p-4 space-y-3 border border-orange-500/35"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#F97316]">
-              {editingNoteId ? 'Edit Health Note' : 'New Health / Injury Note'}
+            <span className="text-xs font-semibold text-[#F97316]">
+              {editingNoteId ? 'Edit health note' : 'New health note'}
             </span>
             <button
               type="button"
               onClick={resetNoteForm}
-              className="w-7 h-7 rounded-full bg-[#091514] text-[#86A89E] hover:text-[#F2FBF7] flex items-center justify-center cursor-pointer"
+              className="w-8 h-8 rounded-lg bg-[#090A0D] text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center cursor-pointer"
               aria-label="Close note form"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" strokeWidth={1.75} />
             </button>
           </div>
 
@@ -358,14 +358,14 @@ export default function IntelTab({
               placeholder="Condition (e.g. Disc bulge history)"
               value={noteTitle}
               onChange={(e) => setNoteTitle(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/55 focus:outline-none focus:border-[#F97316]"
+              className="h-10 px-3 rounded-xl bg-[#090A0D] border border-white/10 text-xs text-[#F5F5F7] placeholder-[#949BA8]/55 focus:outline-none focus:border-[#F97316]"
             />
             <input
               type="text"
               placeholder="Timeline (e.g. 3 months ago)"
               value={noteTimeframe}
               onChange={(e) => setNoteTimeframe(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/55 focus:outline-none focus:border-[#F97316]"
+              className="h-10 px-3 rounded-xl bg-[#090A0D] border border-white/10 text-xs text-[#F5F5F7] placeholder-[#949BA8]/55 focus:outline-none focus:border-[#F97316]"
             />
           </div>
 
@@ -375,15 +375,15 @@ export default function IntelTab({
             placeholder="Training precaution (e.g. Avoid heavy axial spinal compression like deadlifts & back squats)"
             value={noteDetail}
             onChange={(e) => setNoteDetail(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/55 focus:outline-none focus:border-[#F97316] resize-none"
+            className="w-full px-3 py-2 rounded-xl bg-[#090A0D] border border-white/10 text-xs text-[#F5F5F7] placeholder-[#949BA8]/55 focus:outline-none focus:border-[#F97316] resize-none"
           />
 
           <button
             type="submit"
-            className="w-full h-10 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+            className="w-full h-10 rounded-xl bg-[#F97316] hover:bg-[#FB923C] text-[#090A0D] font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-colors"
           >
-            <Check className="w-4 h-4" />
-            {editingNoteId ? 'Update Note' : 'Save Health Note'}
+            <Check className="w-4 h-4" strokeWidth={1.75} />
+            {editingNoteId ? 'Update note' : 'Save health note'}
           </button>
         </form>
       )}
@@ -392,10 +392,10 @@ export default function IntelTab({
       <section className="surface-card rounded-2xl p-3.5 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#F2FBF7]">
+            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#F5F5F7]">
               Medical Report / Scan Uploader
             </h3>
-            <p className="text-[11px] text-[#86A89E] mt-0.5">
+            <p className="text-[11px] text-[#949BA8] mt-0.5">
               Upload a discharge summary, MRI/physio report, or scan (PDF or Photo)
             </p>
           </div>
@@ -410,7 +410,7 @@ export default function IntelTab({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={extracting}
-            className="h-9 px-3 rounded-xl bg-[#152C29] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-55"
+            className="h-9 px-3 rounded-xl bg-[#181B23] border border-orange-500/35 hover:border-[#F97316] text-orange-300 text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 disabled:opacity-55"
           >
             {extracting ? (
               <>
@@ -454,7 +454,7 @@ export default function IntelTab({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <FileText className="w-4 h-4 text-[#F97316] shrink-0" />
-            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#F2FBF7] truncate">
+            <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#F5F5F7] truncate">
               AI Training Precautions & Contraindications
             </h3>
           </div>
@@ -464,7 +464,7 @@ export default function IntelTab({
             className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 cursor-pointer transition-colors ${
               constraintsActive
                 ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
-                : 'bg-[#091514] border border-white/10 text-[#86A89E]'
+                : 'bg-[#090A0D] border border-white/10 text-[#949BA8]'
             }`}
           >
             {constraintsActive ? 'Active' : 'Paused'}
@@ -476,7 +476,7 @@ export default function IntelTab({
           value={constraintsDraft}
           onChange={(e) => setConstraintsDraft(e.target.value)}
           placeholder="Add or edit overarching gym precautions here (or upload a medical report above to auto-fill)..."
-          className="w-full px-3 py-2.5 rounded-xl bg-[#091514] border border-white/10 text-xs text-[#F2FBF7] placeholder-[#86A89E]/55 focus:outline-none focus:border-[#F97316] leading-relaxed"
+          className="w-full px-3 py-2.5 rounded-xl bg-[#090A0D] border border-white/10 text-xs text-[#F5F5F7] placeholder-[#949BA8]/55 focus:outline-none focus:border-[#F97316] leading-relaxed"
         />
 
         <div className="flex items-center justify-between gap-2">
@@ -486,27 +486,27 @@ export default function IntelTab({
               Interpreting precautions...
             </span>
           ) : (
-            <span className="text-[10px] text-[#86A89E]">
+            <span className="text-[10px] text-[#949BA8]">
               Casual phrasing & typos are auto-interpreted for Coach
             </span>
           )}
           <button
             type="button"
             onClick={handleSaveConstraints}
-            className="h-9 px-4 rounded-full bg-[#152C29] border border-white/12 hover:border-[#10B981] text-xs font-bold text-[#F2FBF7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-colors"
+            className="h-9 px-4 rounded-lg bg-[#181B23] border border-white/[0.10] hover:border-[#F97316] text-xs font-medium text-[#F5F5F7] flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-colors"
           >
-            <Check className="w-3.5 h-3.5 text-[#10B981]" />
-            {constraintsSaved ? 'Saved!' : 'Save Guidelines'}
+            <Check className="w-4 h-4 text-[#F97316]" strokeWidth={1.75} />
+            {constraintsSaved ? 'Saved' : 'Save guidelines'}
           </button>
         </div>
 
         {healthIntel?.normalizedConstraints && (
-          <div className="p-2.5 rounded-xl bg-[#091514] border border-emerald-500/25 space-y-1">
+          <div className="p-2.5 rounded-xl bg-[#090A0D] border border-emerald-500/25 space-y-1">
             <div className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
               <Sparkles className="w-3 h-3" />
               AI Interpreted Rule
             </div>
-            <p className="text-[11px] text-[#F2FBF7]/90 leading-snug">
+            <p className="text-[11px] text-[#F5F5F7]/90 leading-snug">
               {healthIntel.normalizedConstraints}
             </p>
           </div>
@@ -516,19 +516,19 @@ export default function IntelTab({
       {/* Health / Injury Notes List */}
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#86A89E]">
+          <h3 className="font-display text-sm font-extrabold uppercase tracking-wider text-[#949BA8]">
             Saved Health & Injury Notes
           </h3>
-          <span className="font-mono-nums text-[11px] text-[#86A89E]">
+          <span className="font-mono-nums text-[11px] text-[#949BA8]">
             {notes.length} note{notes.length === 1 ? '' : 's'}
           </span>
         </div>
 
         {notes.length === 0 ? (
           <div className="border border-dashed border-white/10 rounded-2xl p-6 text-center space-y-1.5">
-            <ShieldAlert className="w-8 h-8 text-[#86A89E] mx-auto" />
-            <p className="text-xs font-bold text-[#F2FBF7]">No health notes added yet</p>
-            <p className="text-[11px] text-[#86A89E]">
+            <ShieldAlert className="w-8 h-8 text-[#949BA8] mx-auto" />
+            <p className="text-xs font-bold text-[#F5F5F7]">No health notes added yet</p>
+            <p className="text-[11px] text-[#949BA8]">
               Tap “+ Add Note” or upload a report so AI Coach respects your recovery & joint safety.
             </p>
           </div>
@@ -545,11 +545,11 @@ export default function IntelTab({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-[#F2FBF7]">
+                      <span className="text-xs font-bold text-[#F5F5F7]">
                         {note.title}
                       </span>
                       {note.timeframe && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#091514] border border-white/10 text-[10px] font-semibold text-[#86A89E]">
+                        <span className="px-2 py-0.5 rounded-full bg-[#090A0D] border border-white/10 text-[10px] font-semibold text-[#949BA8]">
                           {note.timeframe}
                         </span>
                       )}
@@ -560,7 +560,7 @@ export default function IntelTab({
                       )}
                     </div>
                     {note.detail && (
-                      <p className="text-xs text-[#86A89E] mt-1 leading-snug">
+                      <p className="text-xs text-[#949BA8] mt-1 leading-snug">
                         {note.detail}
                       </p>
                     )}
@@ -571,12 +571,12 @@ export default function IntelTab({
                       </div>
                     ) : (
                       note.aiRule && (
-                        <div className="mt-2 p-2 rounded-xl bg-[#091514] border border-emerald-500/25">
+                        <div className="mt-2 p-2 rounded-xl bg-[#090A0D] border border-emerald-500/25">
                           <div className="flex items-center gap-1 text-[9px] font-extrabold uppercase tracking-wider text-emerald-300">
                             <Sparkles className="w-2.5 h-2.5" />
                             AI Rule
                           </div>
-                          <p className="text-[11px] text-[#F2FBF7]/90 mt-0.5 leading-snug">
+                          <p className="text-[11px] text-[#F5F5F7]/90 mt-0.5 leading-snug">
                             {note.aiRule}
                           </p>
                         </div>
@@ -591,7 +591,7 @@ export default function IntelTab({
                       className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase cursor-pointer transition-colors ${
                         isActive
                           ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
-                          : 'bg-[#091514] border border-white/10 text-[#86A89E]'
+                          : 'bg-[#090A0D] border border-white/10 text-[#949BA8]'
                       }`}
                     >
                       {isActive ? 'Active' : 'Paused'}
@@ -600,7 +600,7 @@ export default function IntelTab({
                       type="button"
                       onClick={() => handleEditNote(note)}
                       aria-label={`Edit ${note.title}`}
-                      className="w-8 h-8 rounded-xl bg-[#091514] border border-white/10 text-[#86A89E] hover:text-[#F2FBF7] flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-xl bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center cursor-pointer"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
@@ -608,7 +608,7 @@ export default function IntelTab({
                       type="button"
                       onClick={() => handleDeleteNote(note.id)}
                       aria-label={`Delete ${note.title}`}
-                      className="w-8 h-8 rounded-xl bg-[#091514] border border-white/10 text-[#86A89E] hover:text-rose-400 flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-xl bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-rose-400 flex items-center justify-center cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

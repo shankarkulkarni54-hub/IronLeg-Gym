@@ -47,20 +47,20 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
   return (
     <div className="pb-28 max-w-xl mx-auto">
       {/* Open Calendar Stage */}
-      <div className="bg-gradient-to-b from-[#132825] to-[#091514] border-b border-white/[0.06] px-4 py-4 space-y-4">
+      <div className="bg-[#090A0D] border-b border-white/[0.06] px-4 py-4 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CalendarDays className="w-5 h-5 text-[#F97316]" />
-            <h2 className="font-display text-2xl font-extrabold uppercase tracking-wide text-[#F2FBF7]">
-              Training Logbook
+            <CalendarDays className="w-4 h-4 text-[#949BA8]" strokeWidth={1.75} />
+            <h2 className="text-base font-semibold text-[#F5F5F7]">
+              Training logbook
             </h2>
           </div>
           <button
             type="button"
             onClick={() => exportWorkoutsToCSV(logsByDate)}
-            className="flex items-center gap-1.5 px-3.5 h-9 rounded-full bg-white/[0.05] border border-white/10 hover:border-orange-500/40 text-xs font-bold text-orange-300 cursor-pointer active:scale-95"
+            className="flex items-center gap-1.5 px-3 h-9 rounded-lg bg-[#12141A] border border-white/[0.08] hover:bg-[#181B23] text-xs font-medium text-[#F5F5F7] cursor-pointer active:scale-95 transition-colors"
           >
-            <Download className="w-3.5 h-3.5" />
+            <Download className="w-4 h-4 text-[#949BA8]" strokeWidth={1.75} />
             Export CSV
           </button>
         </div>
@@ -69,11 +69,11 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
           <button
             type="button"
             onClick={prevMonth}
-            className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#F2FBF7] cursor-pointer"
+            className="w-9 h-9 rounded-lg bg-[#12141A] border border-white/[0.08] flex items-center justify-center text-[#949BA8] hover:text-[#F5F5F7] cursor-pointer active:scale-95 transition-colors"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" strokeWidth={1.75} />
           </button>
-          <h3 className="font-display text-xl font-extrabold uppercase tracking-wider text-[#F2FBF7]">
+          <h3 className="text-base font-semibold text-[#F5F5F7]">
             {new Date(year, month).toLocaleDateString('en-US', {
               month: 'long',
               year: 'numeric',
@@ -82,13 +82,13 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
           <button
             type="button"
             onClick={nextMonth}
-            className="w-9 h-9 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[#F2FBF7] cursor-pointer"
+            className="w-9 h-9 rounded-lg bg-[#12141A] border border-white/[0.08] flex items-center justify-center text-[#949BA8] hover:text-[#F5F5F7] cursor-pointer active:scale-95 transition-colors"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-[#86A89E]">
+        <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-medium text-[#949BA8]">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
             <div key={d}>{d}</div>
           ))}
@@ -112,10 +112,10 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
                 onClick={() => setFocusedDate(key)}
                 className={`h-11 rounded-xl flex flex-col items-center justify-center text-xs font-bold font-mono-nums cursor-pointer transition-all ${
                   isSelected
-                    ? 'bg-[#F97316] text-[#091514]'
+                    ? 'bg-[#F97316] text-[#090A0D]'
                     : hasWorkout
                       ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
-                      : 'text-[#86A89E] hover:bg-white/[0.04]'
+                      : 'text-[#949BA8] hover:bg-white/[0.04]'
                 }`}
               >
                 <span>{day}</span>
@@ -132,17 +132,17 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
       <section className="px-4 py-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F2FBF7]">
+            <h3 className="font-display text-xl font-extrabold uppercase tracking-wide text-[#F5F5F7]">
               {formatReadableDate(focusedDate)}
             </h3>
-            <p className="text-xs text-[#86A89E] font-mono-nums">
+            <p className="text-xs text-[#949BA8] font-mono-nums">
               {focusedEntries.length} exercise{focusedEntries.length === 1 ? '' : 's'} logged
             </p>
           </div>
           <button
             type="button"
             onClick={() => onJumpToDate(focusedDate)}
-            className="flex items-center gap-1 px-4 h-9 rounded-full bg-[#F97316] text-[#091514] text-xs font-extrabold uppercase tracking-wider cursor-pointer active:scale-95"
+            className="flex items-center gap-1 px-4 h-9 rounded-full bg-[#F97316] text-[#090A0D] text-xs font-extrabold uppercase tracking-wider cursor-pointer active:scale-95"
           >
             Open Log
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -150,7 +150,7 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
         </div>
 
         {focusedEntries.length === 0 ? (
-          <p className="text-xs text-[#86A89E] py-6 text-center border-t border-white/[0.06]">
+          <p className="text-xs text-[#949BA8] py-6 text-center border-t border-white/[0.06]">
             No exercises recorded on this date.
           </p>
         ) : (
@@ -164,10 +164,10 @@ export default function HistoryTab({ logsByDate, onJumpToDate }) {
                   className="py-3 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#F2FBF7] truncate">
+                    <div className="text-sm font-bold text-[#F5F5F7] truncate">
                       {e.exerciseName}
                     </div>
-                    <div className="text-[11px] text-[#86A89E] mt-0.5 font-mono-nums">
+                    <div className="text-[11px] text-[#949BA8] mt-0.5 font-mono-nums">
                       {e.sets?.length || 0} sets •{' '}
                       {e.trackingType === 'weight_reps'
                         ? `Vol ${Math.round(vol)} kg • 1RM ${best1rm} kg`

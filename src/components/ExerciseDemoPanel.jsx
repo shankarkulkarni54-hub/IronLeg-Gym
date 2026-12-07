@@ -60,9 +60,9 @@ const DEFAULT_CUES_BY_MUSCLE = {
 function MiniMuscleHighlightSVG({ muscleGroup }) {
   const showBack = BACK_MUSCLES.has(muscleGroup);
   const fillFor = (target) =>
-    muscleGroup === target ? '#F97316' : '#142A27';
+    muscleGroup === target ? '#F97316' : '#1B1F2A';
   const strokeFor = (target) =>
-    muscleGroup === target ? '#FDBA74' : '#264C46';
+    muscleGroup === target ? '#FDBA74' : '#2A303D';
 
   return (
     <svg
@@ -71,7 +71,7 @@ function MiniMuscleHighlightSVG({ muscleGroup }) {
       role="img"
       aria-label={`${muscleGroup} anatomical highlight`}
     >
-      <g fill="#0E1F1D" stroke="#264C46" strokeWidth="1.5" strokeLinejoin="round">
+      <g fill="#12141A" stroke="#2A303D" strokeWidth="1.5" strokeLinejoin="round">
         <path d="M120,14 C109,14 102,23 103,35 C103,44 110,52 120,52 C130,52 137,44 137,35 C138,23 131,14 120,14 Z" />
         <path d="M74,70 C90,64 150,64 166,70 C172,88 164,116 155,138 C149,154 152,172 158,192 C142,202 98,202 82,192 C88,172 91,154 85,138 C76,116 68,88 74,70 Z" />
         <path d="M73,71 C58,74 51,88 50,106 C49,122 44,142 39,162 C36,174 33,186 35,196 C37,202 43,204 46,198 C49,190 50,178 53,168 C58,148 64,132 68,116 C70,104 72,88 74,74 Z" />
@@ -150,7 +150,7 @@ export default function ExerciseDemoPanel({ exercise }) {
   return (
     <div className="animate-panel-enter mt-2.5 pt-2.5 border-t border-white/[0.08] flex flex-col sm:flex-row gap-3">
       {/* Animated Human Figure / Anatomical Muscle Highlight */}
-      <div className="w-full sm:w-36 h-36 sm:h-32 rounded-xl bg-[#0F211F] border border-white/[0.08] overflow-hidden relative flex items-center justify-center shrink-0">
+      <div className="w-full sm:w-36 h-36 sm:h-32 rounded-xl bg-[#12141A] border border-white/[0.08] overflow-hidden relative flex items-center justify-center shrink-0">
         {hasAnimatedFrames ? (
           <>
             <img
@@ -159,7 +159,7 @@ export default function ExerciseDemoPanel({ exercise }) {
               onError={() => setImgError(true)}
               className="w-full h-full object-cover"
             />
-            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-[#091514]/85 border border-white/10 font-mono-nums text-[9px] font-bold text-[#F97316] flex items-center gap-1">
+            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-[#090A0D]/85 border border-white/10 font-mono-nums text-[9px] font-bold text-[#F97316] flex items-center gap-1">
               <Play className="w-2.5 h-2.5 fill-current" />
               {frameIdx === 0 ? 'Start' : 'Peak'}
             </span>
@@ -182,8 +182,8 @@ export default function ExerciseDemoPanel({ exercise }) {
         </div>
         <ol className="space-y-1.5">
           {cues.map((cue, i) => (
-            <li key={i} className="flex items-start gap-2 text-[11px] text-[#F2FBF7]/90 leading-snug">
-              <span className="w-4 h-4 rounded-full bg-[#152C29] border border-orange-500/35 font-mono-nums text-[9px] font-bold text-[#F97316] flex items-center justify-center shrink-0 mt-0.5">
+            <li key={i} className="flex items-start gap-2 text-[11px] text-[#F5F5F7]/90 leading-snug">
+              <span className="w-4 h-4 rounded-full bg-[#181B23] border border-orange-500/35 font-mono-nums text-[9px] font-bold text-[#F97316] flex items-center justify-center shrink-0 mt-0.5">
                 {i + 1}
               </span>
               <span className="min-w-0">{cue}</span>
