@@ -68,6 +68,10 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'light' ? '#F5F6F8' : '#090A0D');
+    }
     try {
       localStorage.setItem('ironleg_theme_v1', theme);
     } catch {
@@ -727,27 +731,10 @@ export default function App() {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="min-h-screen bg-[#090A0D] text-[#F5F5F7] flex flex-col"
+      className="app-shell bg-[#090A0D] text-[#F5F5F7] flex flex-col"
     >
-      {(pullDistance > 10 || isRefreshing) && (
-        <div
-          className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] bg-[#090A0D] overflow-hidden transition-all"
-          style={{ height: isRefreshing ? 40 : Math.min(48, pullDistance) }}
-        >
-          <RefreshCw
-            className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
-          />
-          <span>
-            {isRefreshing
-              ? 'Syncing & checking updates...'
-              : pullDistance >= 56
-                ? 'Release to refresh'
-                : 'Pull down to refresh'}
-          </span>
-        </div>
-      )}
       {/* Top App Bar */}
-      <header className="sticky top-0 z-30 bg-[#090A0D]/95 backdrop-blur-md border-b border-white/[0.08] px-4 py-3">
+      <header className="fixed top-0 inset-x-0 z-30 liquid-glass-header pb-3">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-[#181B23] border border-white/[0.08] flex items-center justify-center shrink-0">
@@ -861,7 +848,24 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1">
+      <main className="flex-1 main-scroll-area">
+        {(pullDistance > 10 || isRefreshing) && (
+          <div
+            className="flex items-center justify-center gap-2 text-xs font-bold text-[#F97316] overflow-hidden transition-all"
+            style={{ height: isRefreshing ? 40 : Math.min(48, pullDistance) }}
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`}
+            />
+            <span>
+              {isRefreshing
+                ? 'Syncing & checking updates...'
+                : pullDistance >= 56
+                  ? 'Release to refresh'
+                  : 'Pull down to refresh'}
+            </span>
+          </div>
+        )}
         <div key={activeTab} className="animate-tab-enter">
         {activeTab === 'log' && (
           <>
@@ -1035,7 +1039,7 @@ export default function App() {
       {/* Bottom Navigation Dock */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-2xl bg-[#12141A]/95 backdrop-blur-md border border-white/[0.08] p-1.5"
+        className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-2xl liquid-glass-nav p-1.5"
       >
         <div className="grid grid-cols-5 gap-1">
           {[

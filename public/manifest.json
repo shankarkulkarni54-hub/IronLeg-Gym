@@ -6,8 +6,8 @@
   "scope": "/IronLeg-Gym/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0B0E14",
-  "theme_color": "#0B0E14",
+  "background_color": "#090A0D",
+  "theme_color": "#090A0D",
   "icons": [
     {
       "src": "/IronLeg-Gym/icon.svg",

@@ -83,6 +83,36 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+.app-shell {
+  min-height: 100dvh;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.liquid-glass-header {
+  background-color: rgba(9, 10, 13, 0.76);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: calc(0.75rem + env(safe-area-inset-top));
+  padding-left: calc(1rem + env(safe-area-inset-left));
+  padding-right: calc(1rem + env(safe-area-inset-right));
+}
+
+.liquid-glass-nav {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  background-color: rgba(18, 20, 26, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
+}
+
+.main-scroll-area {
+  padding-top: calc(72px + env(safe-area-inset-top));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
 .ease-athletic {
   transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -226,6 +256,17 @@
 :root[data-theme="light"] .surface-elevated {
   background-color: #ECEEF2;
   border-color: rgba(17, 18, 21, 0.13);
+}
+
+:root[data-theme="light"] .liquid-glass-header {
+  background-color: rgba(245, 246, 248, 0.78);
+  border-bottom-color: rgba(17, 18, 21, 0.09);
+}
+
+:root[data-theme="light"] .liquid-glass-nav {
+  background-color: rgba(255, 255, 255, 0.78);
+  border-color: rgba(17, 18, 21, 0.10);
+  box-shadow: 0 8px 28px rgba(17, 18, 21, 0.08);
 }
 
 :root[data-theme="light"] .bg-\[\#090A0D\],
