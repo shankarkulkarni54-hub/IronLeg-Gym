@@ -13,14 +13,16 @@
     --accent-emerald: #10B981;
   }
 
-  html {
-    height: 100%;
+  html,
+  body,
+  #root {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
     background-color: var(--bg-canvas);
   }
 
   body {
-    min-height: 100%;
-    background-color: var(--bg-canvas);
     color: var(--text-bone);
     font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
@@ -106,14 +108,32 @@
 }
 
 .liquid-glass-nav {
+  bottom: calc(10px + env(safe-area-inset-bottom));
   background-color: rgba(18, 20, 26, 0.78);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-top: 0.375rem;
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-  padding-left: calc(0.75rem + env(safe-area-inset-left));
-  padding-right: calc(0.75rem + env(safe-area-inset-right));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
+}
+
+.bottom-safe-fade {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(32px + env(safe-area-inset-bottom));
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    to top,
+    rgba(9, 10, 13, 0.9) 0%,
+    rgba(9, 10, 13, 0.45) 55%,
+    rgba(9, 10, 13, 0) 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to top, black 35%, transparent 100%);
+  mask-image: linear-gradient(to top, black 35%, transparent 100%);
 }
 
 .main-scroll-area {
@@ -224,7 +244,7 @@
 /* Light Mode Theme Overrides — Pure Monochrome (Black / Charcoal / Bold Black) */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #F5F6F8;
+  --bg-canvas: #F4F5F7;
   --bg-surface-1: #FFFFFF;
   --bg-surface-2: #ECEEF2;
   --border-hairline: rgba(17, 18, 21, 0.10);
@@ -267,13 +287,23 @@
 }
 
 :root[data-theme="light"] .liquid-glass-header {
-  background-color: rgba(245, 246, 248, 0.78);
+  background-color: rgba(244, 245, 247, 0.78);
   border-bottom-color: rgba(17, 18, 21, 0.09);
 }
 
 :root[data-theme="light"] .liquid-glass-nav {
-  background-color: rgba(245, 246, 248, 0.78);
-  border-top-color: rgba(17, 18, 21, 0.09);
+  background-color: rgba(255, 255, 255, 0.8);
+  border-color: rgba(17, 18, 21, 0.10);
+  box-shadow: 0 8px 28px rgba(17, 18, 21, 0.08);
+}
+
+:root[data-theme="light"] .bottom-safe-fade {
+  background: linear-gradient(
+    to top,
+    rgba(244, 245, 247, 0.92) 0%,
+    rgba(244, 245, 247, 0.45) 55%,
+    rgba(244, 245, 247, 0) 100%
+  );
 }
 
 :root[data-theme="light"] .bg-\[\#090A0D\],
@@ -281,7 +311,7 @@
 :root[data-theme="light"] .bg-\[\#090A0D\]\/85,
 :root[data-theme="light"] .bg-\[\#090A0D\]\/80,
 :root[data-theme="light"] .bg-\[\#090A0D\]\/75 {
-  background-color: #F5F6F8 !important;
+  background-color: #F4F5F7 !important;
 }
 
 :root[data-theme="light"] .bg-\[\#12141A\],

@@ -71,7 +71,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'light' ? '#F5F6F8' : '#090A0D');
+      metaTheme.setAttribute('content', theme === 'light' ? '#F4F5F7' : '#090A0D');
     }
     try {
       localStorage.setItem('ironleg_theme_v1', theme);
@@ -1037,12 +1037,13 @@ export default function App() {
         </div>
       </main>
 
-      {/* Bottom Navigation Dock */}
+      {/* Bottom Safe-Area Frosted Fade & Navigation Dock */}
+      <div aria-hidden="true" className="bottom-safe-fade" />
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-0 inset-x-0 z-30 liquid-glass-nav"
+        className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-2xl liquid-glass-nav p-1.5"
       >
-        <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           {[
             { id: 'log', label: 'Log', Icon: Dumbbell, active: activeTab === 'log' && !showExercisePicker },
             { id: 'coach', label: 'Coach', Icon: Sparkles, active: activeTab === 'coach' && !showExercisePicker },
