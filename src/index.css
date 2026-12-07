@@ -13,7 +13,13 @@
     --accent-emerald: #10B981;
   }
 
+  html {
+    height: 100%;
+    background-color: var(--bg-canvas);
+  }
+
   body {
+    min-height: 100%;
     background-color: var(--bg-canvas);
     color: var(--text-bone);
     font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -100,12 +106,14 @@
 }
 
 .liquid-glass-nav {
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
   background-color: rgba(18, 20, 26, 0.78);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 0.375rem;
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: calc(0.75rem + env(safe-area-inset-left));
+  padding-right: calc(0.75rem + env(safe-area-inset-right));
 }
 
 .main-scroll-area {
@@ -264,9 +272,8 @@
 }
 
 :root[data-theme="light"] .liquid-glass-nav {
-  background-color: rgba(255, 255, 255, 0.78);
-  border-color: rgba(17, 18, 21, 0.10);
-  box-shadow: 0 8px 28px rgba(17, 18, 21, 0.08);
+  background-color: rgba(245, 246, 248, 0.78);
+  border-top-color: rgba(17, 18, 21, 0.09);
 }
 
 :root[data-theme="light"] .bg-\[\#090A0D\],

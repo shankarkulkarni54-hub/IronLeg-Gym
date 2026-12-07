@@ -68,6 +68,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', theme === 'light' ? '#F5F6F8' : '#090A0D');
@@ -1039,9 +1040,9 @@ export default function App() {
       {/* Bottom Navigation Dock */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-2xl liquid-glass-nav p-1.5"
+        className="fixed bottom-0 inset-x-0 z-30 liquid-glass-nav"
       >
-        <div className="grid grid-cols-5 gap-1">
+        <div className="max-w-xl mx-auto grid grid-cols-5 gap-1">
           {[
             { id: 'log', label: 'Log', Icon: Dumbbell, active: activeTab === 'log' && !showExercisePicker },
             { id: 'coach', label: 'Coach', Icon: Sparkles, active: activeTab === 'coach' && !showExercisePicker },
