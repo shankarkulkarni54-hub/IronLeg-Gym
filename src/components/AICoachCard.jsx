@@ -1,21 +1,111 @@
-import React, { useMemo, useState } from 'react';
-import { Sparkles, Loader2, ArrowDownToLine, RefreshCw, ChevronDown } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Sparkles,
+  Loader2,
+  ArrowDownToLine,
+  RefreshCw,
+  ChevronDown,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react';
 import { callIronLegAI, computeMuscleRecovery } from '../lib/ai';
 import { addDays, toDateKey } from '../utils/workoutMath';
 import ExerciseDemoPanel from './ExerciseDemoPanel';
+
+const ACTIVE_COACH_PLAN_KEY = 'ironleg_active_coach_plan';
+
+function loadStoredCoachPlan() {
+  try {
+    const raw = localStorage.getItem(ACTIVE_COACH_PLAN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.exercises) || parsed.exercises.length === 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredCoachPlan(plan) {
+  try {
+    if (!plan || !Array.isArray(plan.exercises) || plan.exercises.length === 0) {
+      localStorage.removeItem(ACTIVE_COACH_PLAN_KEY);
+    } else {
+      localStorage.setItem(ACTIVE_COACH_PLAN_KEY, JSON.stringify(plan));
+    }
+  } catch (e) {
+    console.warn('Failed to persist active coach plan', e);
+  }
+}
+
+function buildThirtyDaySummary(logsByDate = {}, todayKey) {
+  const cutoff30 = addDays(todayKey, -30);
+  const byExercise = new Map();
+
+  const sortedDates = Object.keys(logsByDate)
+    .filter((d) => d <= todayKey && d >= cutoff30)
+    .sort((a, b) => (a > b ? -1 : 1));
+
+  for (const date of sortedDates) {
+    for (const e of logsByDate[date] || []) {
+      const name = (e?.exerciseName || '').trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byExercise.has(key)) {
+        byExercise.set(key, {
+          name,
+          muscleGroup: e.muscleGroup,
+          equipment: e.equipment,
+          sessionCount: 0,
+          sessions: [],
+        });
+      }
+      const record = byExercise.get(key);
+      record.sessionCount += 1;
+      if (record.sessions.length < 6) {
+        const setsArr = Array.isArray(e.sets) ? e.sets : [];
+        const maxWeight = setsArr.reduce(
+          (m, s) => Math.max(m, Number(s.weight) || 0),
+          0
+        );
+        const minReps = setsArr.reduce(
+          (m, s) => Math.min(m, Number(s.reps) || 0),
+          setsArr.length > 0 ? Infinity : 0
+        );
+        record.sessions.push({
+          date,
+          sets: setsArr.length,
+          maxWeight,
+          minReps: minReps === Infinity ? 0 : minReps,
+          repsList: setsArr.map((s) => Number(s.reps) || 0),
+        });
+      }
+    }
+  }
+
+  return Array.from(byExercise.values()).slice(0, 35);
+}
 
 export default function AICoachCard({
   logsByDate,
   selectedDate,
   allExercises,
+  healthIntel,
+  onAddSingleExercise,
   onLoadPlan,
   onOpenAISettings,
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [plan, setPlan] = useState(null);
+  const [plan, setPlan] = useState(() => loadStoredCoachPlan());
   const [exerciseCount, setExerciseCount] = useState(5);
   const [expandedCards, setExpandedCards] = useState({});
+
+  useEffect(() => {
+    saveStoredCoachPlan(plan);
+  }, [plan]);
 
   const toggleCard = (idx) => {
     setExpandedCards((prev) => ({
@@ -23,6 +113,54 @@ export default function AICoachCard({
       [idx]: !prev[idx],
     }));
   };
+
+  const handleAddSingle = (ex, idx) => {
+    if (!onAddSingleExercise || !plan) return;
+    const remaining = plan.exercises.filter((_, i) => i !== idx);
+    const isLast = remaining.length === 0;
+    if (isLast) {
+      saveStoredCoachPlan(null);
+      setExpandedCards({});
+      setPlan(null);
+      onAddSingleExercise(ex, true);
+      return;
+    }
+
+    onAddSingleExercise(ex, false);
+
+    // Shift expanded card indices so remaining open drawers stay aligned
+    setExpandedCards((prev) => {
+      const next = {};
+      for (const [k, v] of Object.entries(prev)) {
+        const num = Number(k);
+        if (!v || num === idx) continue;
+        next[num > idx ? num - 1 : num] = true;
+      }
+      return next;
+    });
+
+    setPlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            exercises: prev.exercises.filter((_, i) => i !== idx),
+          }
+        : null
+    );
+  };
+
+  const activeIntel = useMemo(() => {
+    const notes = (healthIntel?.notes || []).filter((n) => n.active !== false);
+    const constraintsText =
+      healthIntel?.constraintsActive !== false
+        ? (healthIntel?.constraintsText || '').trim()
+        : '';
+    return {
+      notes,
+      constraintsText,
+      hasActive: notes.length > 0 || Boolean(constraintsText),
+    };
+  }, [healthIntel]);
 
   const recovery = useMemo(
     () => computeMuscleRecovery(logsByDate, selectedDate),
@@ -69,12 +207,19 @@ export default function AICoachCard({
         trackingType: ex.trackingType,
       }));
 
+      const thirtyDaySummary = buildThirtyDaySummary(logsByDate, todayKey);
+
       const res = await callIronLegAI({
         action: 'coach',
         exerciseCount,
         recoverySummary: recovery,
+        thirtyDaySummary,
         recentLogs,
         knownExercises,
+        healthIntel: {
+          notes: activeIntel.notes,
+          constraintsText: activeIntel.constraintsText,
+        },
       });
 
       if (!res || !Array.isArray(res.exercises) || res.exercises.length === 0) {
@@ -111,6 +256,12 @@ export default function AICoachCard({
                 ? `Rested: ${readyMuscles.slice(0, 4).join(', ')}`
                 : 'All muscle groups trained recently'}
             </p>
+            {activeIntel.hasActive && (
+              <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-emerald-300 text-[9px] font-bold uppercase tracking-wider">
+                <ShieldCheck className="w-2.5 h-2.5" />
+                Safety Intel Active
+              </span>
+            )}
           </div>
         </div>
 
@@ -228,31 +379,49 @@ export default function AICoachCard({
                     isOpen ? 'border-orange-500/45' : 'border-white/[0.07]'
                   } px-3 py-2.5`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggleCard(idx)}
-                    aria-expanded={isOpen}
-                    className="w-full flex items-center justify-between gap-2 text-left cursor-pointer active:scale-[0.99] transition-transform"
-                  >
-                    <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleCard(idx)}
+                      aria-expanded={isOpen}
+                      className="min-w-0 flex-1 text-left cursor-pointer active:scale-[0.99] transition-transform"
+                    >
                       <div className="text-xs font-bold text-[#F2FBF7] truncate">
                         {ex.name}
                       </div>
-                      <div className="text-[10px] text-[#86A89E] mt-0.5">
-                        {ex.muscleGroup} • {ex.equipment}
+                      <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-[#86A89E] mt-0.5">
+                        <span>{ex.muscleGroup} • {ex.equipment}</span>
+                        <span className="font-mono-nums font-bold text-[#F97316]">
+                          • {ex.sets || 3}×{ex.reps || 10}
+                          {ex.trackingType !== 'reps_only' && ex.weight ? ` @ ${ex.weight}kg` : ''}
+                        </span>
                       </div>
-                    </div>
+                      {ex.progressionNote && (
+                        <p className="text-[10px] text-[#86A89E]/90 mt-1 leading-snug">
+                          {ex.progressionNote}
+                        </p>
+                      )}
+                    </button>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="font-mono-nums text-[11px] font-bold text-[#F97316]">
-                        {ex.sets || 3}×{ex.reps || 10}
-                        {ex.trackingType !== 'reps_only' && ex.weight ? ` @ ${ex.weight}kg` : ''}
-                      </div>
-                      <span
-                        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                      {onAddSingleExercise && (
+                        <button
+                          type="button"
+                          onClick={() => handleAddSingle(ex, idx)}
+                          className="h-7 px-2.5 rounded-full bg-[#10B981] hover:bg-[#34D399] text-[#061210] text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 cursor-pointer active:scale-95 transition-colors"
+                        >
+                          <Plus className="w-3 h-3 stroke-[2.5]" />
+                          Add
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => toggleCard(idx)}
+                        aria-expanded={isOpen}
+                        className={`h-7 inline-flex items-center gap-0.5 px-2 rounded-full text-[10px] font-bold border cursor-pointer transition-colors ${
                           isOpen
                             ? 'bg-orange-500/15 border-orange-500/40 text-[#F97316]'
-                            : 'bg-[#0F211F] border-white/10 text-[#86A89E]'
+                            : 'bg-[#0F211F] border-white/10 text-[#86A89E] hover:text-[#F2FBF7]'
                         }`}
                       >
                         How-to
@@ -261,9 +430,9 @@ export default function AICoachCard({
                             isOpen ? 'rotate-180' : ''
                           }`}
                         />
-                      </span>
+                      </button>
                     </div>
-                  </button>
+                  </div>
 
                   {isOpen && <ExerciseDemoPanel exercise={ex} />}
                 </div>
@@ -274,13 +443,15 @@ export default function AICoachCard({
           <button
             type="button"
             onClick={() => {
-              onLoadPlan(plan.exercises);
+              const exercisesToLoad = plan.exercises;
+              saveStoredCoachPlan(null);
               setPlan(null);
+              onLoadPlan(exercisesToLoad);
             }}
             className="w-full h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#091514] font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[transform,background-color] duration-150"
           >
             <ArrowDownToLine className="w-4 h-4" />
-            Load Into Today’s Log
+            Load All Into Today’s Log
           </button>
           {plan.modelUsed && (
             <div className="flex items-center justify-end">

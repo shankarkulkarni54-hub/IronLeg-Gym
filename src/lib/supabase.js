@@ -163,6 +163,79 @@ export function saveLocalCustomExercises(exercises) {
   }
 }
 
+const HEALTH_INTEL_STORAGE_KEY = 'ironleg_health_intel_v1';
+const HEALTH_INTEL_ROW_ID = toValidUuid('ironleg-primary-health-intel');
+
+export function loadLocalHealthIntel() {
+  try {
+    const raw = localStorage.getItem(HEALTH_INTEL_STORAGE_KEY);
+    if (!raw) {
+      return { notes: [], constraintsText: '', constraintsActive: true, updatedAt: null };
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      notes: Array.isArray(parsed?.notes) ? parsed.notes : [],
+      constraintsText: typeof parsed?.constraintsText === 'string' ? parsed.constraintsText : '',
+      constraintsActive: parsed?.constraintsActive !== false,
+      updatedAt: parsed?.updatedAt || null,
+    };
+  } catch {
+    return { notes: [], constraintsText: '', constraintsActive: true, updatedAt: null };
+  }
+}
+
+export function saveLocalHealthIntel(intel) {
+  try {
+    localStorage.setItem(HEALTH_INTEL_STORAGE_KEY, JSON.stringify(intel));
+  } catch (e) {
+    console.warn('Failed to save health intel to localStorage', e);
+  }
+}
+
+export async function syncHealthIntelToSupabase(intel) {
+  if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  try {
+    const { error } = await supabase.from('health_intel').upsert(
+      {
+        id: HEALTH_INTEL_ROW_ID,
+        notes: intel?.notes || [],
+        constraints_text: intel?.constraintsText || '',
+        constraints_active: intel?.constraintsActive !== false,
+        updated_at: intel?.updatedAt || new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+    if (error) return { ok: false, error };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
+}
+
+export async function pullHealthIntelFromSupabase() {
+  if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  try {
+    const { data, error } = await supabase
+      .from('health_intel')
+      .select('*')
+      .eq('id', HEALTH_INTEL_ROW_ID)
+      .maybeSingle();
+    if (error) return { ok: false, error };
+    if (!data) return { ok: true, intel: null };
+    return {
+      ok: true,
+      intel: {
+        notes: Array.isArray(data.notes) ? data.notes : [],
+        constraintsText: data.constraints_text || '',
+        constraintsActive: data.constraints_active !== false,
+        updatedAt: data.updated_at || null,
+      },
+    };
+  } catch (err) {
+    return { ok: false, error: err };
+  }
+}
+
 function mapEntryToWorkoutLogRow(entry) {
   const setsArr = Array.isArray(entry.sets) ? entry.sets : [];
   const firstSet = setsArr[0] || {};

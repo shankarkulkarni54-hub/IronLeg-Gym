@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Undo2,
   Sparkles,
+  ShieldAlert,
 } from 'lucide-react';
 import { DEFAULT_EXERCISES, inferEquipmentFromName } from './data/exercises';
 import {
@@ -18,10 +19,14 @@ import {
   saveLocalLogs,
   loadLocalCustomExercises,
   saveLocalCustomExercises,
+  loadLocalHealthIntel,
+  saveLocalHealthIntel,
   syncWorkoutEntryToSupabase,
   deleteWorkoutEntryFromSupabase,
   syncCustomExerciseToSupabase,
   deleteCustomExerciseFromSupabase,
+  syncHealthIntelToSupabase,
+  pullHealthIntelFromSupabase,
   pushAllLocalToSupabase,
   pullFromSupabase,
   dedupeDayEntries,
@@ -44,9 +49,10 @@ import ExercisePickerModal from './components/ExercisePickerModal';
 import AICoachCard from './components/AICoachCard';
 import AISettingsModal from './components/AISettingsModal';
 import HistoryTab from './components/HistoryTab';
+import IntelTab from './components/IntelTab';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('log'); // 'log' | 'history'
+  const [activeTab, setActiveTab] = useState('log'); // 'log' | 'coach' | 'intel' | 'history' | 'lifts'
   const [selectedDate, setSelectedDate] = useState(() => toDateKey());
   const [muscleFilter, setMuscleFilter] = useState(null);
 
@@ -55,6 +61,7 @@ export default function App() {
   const [customExercises, setCustomExercises] = useState(() =>
     loadLocalCustomExercises()
   );
+  const [healthIntel, setHealthIntel] = useState(() => loadLocalHealthIntel());
   const [syncState, setSyncState] = useState(() =>
     !navigator.onLine ? 'offline' : supabase ? 'synced' : 'local'
   );
@@ -261,6 +268,22 @@ export default function App() {
     }
 
     setSyncState('synced');
+
+    // Quietly pull health intel if table exists in Supabase
+    pullHealthIntelFromSupabase()
+      .then((res) => {
+        if (!res?.ok || !res.intel) return;
+        setHealthIntel((prev) => {
+          const prevTime = Date.parse(prev?.updatedAt || 0) || 0;
+          const remoteTime = Date.parse(res.intel.updatedAt || 0) || 0;
+          if (remoteTime > prevTime) {
+            saveLocalHealthIntel(res.intel);
+            return res.intel;
+          }
+          return prev;
+        });
+      })
+      .catch(() => {});
   }, []);
 
   // Auto-push any localStorage changes to Supabase (debounced)
@@ -493,50 +516,77 @@ export default function App() {
     syncCustomExerciseToSupabase(ex);
   };
 
+  const handleUpdateHealthIntel = (nextIntel) => {
+    setHealthIntel(nextIntel);
+    saveLocalHealthIntel(nextIntel);
+    syncHealthIntelToSupabase(nextIntel).catch(() => {});
+  };
+
   const handleDeleteCustomExercise = (exerciseId) => {
     setCustomExercises((prev) => prev.filter((c) => c.id !== exerciseId));
     deleteCustomExerciseFromSupabase(exerciseId);
   };
 
+  const buildEntryFromAISuggestion = (item) => {
+    const name = (item?.name || '').trim();
+    if (!name) return null;
+
+    const matched = allExercises.find(
+      (ex) => ex.name.toLowerCase() === name.toLowerCase()
+    );
+    const tracking = item.trackingType || matched?.trackingType || 'weight_reps';
+    const setCount = Math.max(1, Math.min(10, Number(item.sets) || 3));
+    const repsCount = Math.max(1, Number(item.reps) || 10);
+    const weightVal = tracking === 'weight_reps' ? Number(item.weight) || 20 : 0;
+
+    return {
+      id: generateId(),
+      date: selectedDate,
+      exerciseId:
+        matched?.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      exerciseName: matched?.name || name,
+      muscleGroup: item.muscleGroup || matched?.muscleGroup || 'Chest',
+      equipment: inferEquipmentFromName(
+        name,
+        item.equipment || matched?.equipment
+      ),
+      trackingType: tracking,
+      sets: Array.from({ length: setCount }, () => ({
+        id: generateId(),
+        type: 'N',
+        weight: weightVal,
+        reps: repsCount,
+        distance: 0,
+        completed: false,
+      })),
+      updatedAt: new Date().toISOString(),
+    };
+  };
+
+  const handleAddSingleAIExercise = (item, switchToLog = false) => {
+    const entry = buildEntryFromAISuggestion(item);
+    if (!entry) return;
+    setLogsByDate((prev) => {
+      const existing = prev[selectedDate] || [];
+      const { deduped } = dedupeDayEntries([entry, ...existing]);
+      return {
+        ...prev,
+        [selectedDate]: deduped,
+      };
+    });
+    syncWorkoutEntryToSupabase(entry);
+    if (switchToLog) {
+      setActiveTab('log');
+    }
+  };
+
   const handleLoadAIPlan = (suggestedExercises = []) => {
     if (!Array.isArray(suggestedExercises) || suggestedExercises.length === 0) return;
 
-    const newEntries = [];
-    for (const item of suggestedExercises) {
-      const name = (item.name || '').trim();
-      if (!name) continue;
-
-      const matched = allExercises.find(
-        (ex) => ex.name.toLowerCase() === name.toLowerCase()
-      );
-      const tracking = item.trackingType || matched?.trackingType || 'weight_reps';
-      const setCount = Math.max(1, Math.min(10, Number(item.sets) || 3));
-      const repsCount = Math.max(1, Number(item.reps) || 10);
-      const weightVal = tracking === 'weight_reps' ? Number(item.weight) || 20 : 0;
-
-      newEntries.push({
-        id: generateId(),
-        date: selectedDate,
-        exerciseId:
-          matched?.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        exerciseName: matched?.name || name,
-        muscleGroup: item.muscleGroup || matched?.muscleGroup || 'Chest',
-        equipment: inferEquipmentFromName(
-          name,
-          item.equipment || matched?.equipment
-        ),
-        trackingType: tracking,
-        sets: Array.from({ length: setCount }, () => ({
-          id: generateId(),
-          type: 'N',
-          weight: weightVal,
-          reps: repsCount,
-          distance: 0,
-          completed: false,
-        })),
-        updatedAt: new Date().toISOString(),
-      });
-    }
+    const newEntries = suggestedExercises
+      .map(buildEntryFromAISuggestion)
+      .filter(Boolean);
+    if (newEntries.length === 0) return;
 
     setLogsByDate((prev) => {
       const existing = prev[selectedDate] || [];
@@ -858,10 +908,20 @@ export default function App() {
               logsByDate={logsByDate}
               selectedDate={selectedDate}
               allExercises={allExercises}
+              healthIntel={healthIntel}
+              onAddSingleExercise={handleAddSingleAIExercise}
               onLoadPlan={handleLoadAIPlan}
               onOpenAISettings={() => setShowAISettings(true)}
             />
           </div>
+        )}
+
+        {activeTab === 'intel' && (
+          <IntelTab
+            healthIntel={healthIntel}
+            onUpdateHealthIntel={handleUpdateHealthIntel}
+            onOpenAISettings={() => setShowAISettings(true)}
+          />
         )}
 
         {activeTab === 'history' && (
@@ -891,16 +951,16 @@ export default function App() {
       {/* Floating Glass Pill Bottom Navigation Dock */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-full bg-[#132825]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-1.5 py-1.5"
+        className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-20px)] max-w-md z-30 rounded-full bg-[#132825]/90 backdrop-blur-xl border border-white/12 shadow-2xl px-1.5 py-1.5"
       >
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           <button
             type="button"
             onClick={() => {
               setShowExercisePicker(false);
               setActiveTab('log');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
+            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'log' && !showExercisePicker
                 ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
                 : 'text-[#86A89E] hover:text-[#F2FBF7]'
@@ -915,7 +975,7 @@ export default function App() {
               setShowExercisePicker(false);
               setActiveTab('coach');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
+            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'coach' && !showExercisePicker
                 ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
                 : 'text-[#86A89E] hover:text-[#F2FBF7]'
@@ -928,9 +988,24 @@ export default function App() {
             type="button"
             onClick={() => {
               setShowExercisePicker(false);
+              setActiveTab('intel');
+            }}
+            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
+              activeTab === 'intel' && !showExercisePicker
+                ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
+                : 'text-[#86A89E] hover:text-[#F2FBF7]'
+            }`}
+          >
+            <ShieldAlert className="w-4 h-4" />
+            Intel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowExercisePicker(false);
               setActiveTab('history');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
+            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'history' && !showExercisePicker
                 ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
                 : 'text-[#86A89E] hover:text-[#F2FBF7]'
@@ -945,7 +1020,7 @@ export default function App() {
               setShowExercisePicker(false);
               setActiveTab('lifts');
             }}
-            className={`h-12 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
+            className={`h-12 px-0.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold uppercase tracking-wider cursor-pointer active:scale-[0.94] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
               activeTab === 'lifts' || showExercisePicker
                 ? 'bg-[#10B981] text-[#061210] shadow-[0_4px_14px_rgba(16,185,129,0.32)]'
                 : 'text-[#86A89E] hover:text-[#F2FBF7]'

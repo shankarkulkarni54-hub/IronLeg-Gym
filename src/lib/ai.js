@@ -4,7 +4,8 @@ import { addDays, parseDateKey, toDateKey } from '../utils/workoutMath';
 const GEMINI_KEY_STORAGE = 'ironleg_gemini_api_key_v1';
 const GROQ_KEY_STORAGE = 'ironleg_groq_api_key_v1';
 const OPENROUTER_KEY_STORAGE = 'ironleg_openrouter_api_key_v1';
-const AI_TIMEOUT_MS = 15000;
+const HYDROGEN_TIMEOUT_MS = 20000;
+const FALLBACK_TIMEOUT_MS = 12000;
 const GEMINI_MODELS = [
   'gemini-4-hydrogen',
   'gemini-3.8-flash',
@@ -152,14 +153,53 @@ export async function compressImageToBase64(file, maxWidth = 800, quality = 0.8)
   });
 }
 
+export function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read file.'));
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve({
+        base64,
+        mimeType: file.type || 'application/pdf',
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function buildCoachPrompt(payload) {
   const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
+  const intel = payload.healthIntel || {};
+  const activeNotes = Array.isArray(intel.notes) ? intel.notes : [];
+  const constraintsText = String(intel.constraintsText || '').trim();
+  const hasSafetyIntel = activeNotes.length > 0 || Boolean(constraintsText);
+
+  const safetyBlock = hasSafetyIntel
+    ? `STRICT MEDICAL & INJURY SAFETY CONSTRAINTS (MANDATORY — NEVER VIOLATE):
+${activeNotes.map((n) => `- ${n.title}${n.timeframe ? ` (${n.timeframe})` : ''}: ${n.detail}`).join('\n')}
+${constraintsText ? `Additional Extracted Medical Precautions:\n${constraintsText}` : ''}
+You MUST strictly avoid any exercise that violates these precautions (e.g., avoid heavy axial spinal loading or Valsalva straining if noted) and favor safer supported alternatives (e.g., chest-supported rows, machines, unilateral/seated work).`
+    : 'No active medical or injury constraints logged.';
+
   return `You are an expert strength-training coach for the IronLeg gym app.
-Analyze the user's muscle recovery readiness and recent workout history below, then recommend today's workout with EXACTLY ${exerciseCount} top exercises targeting the freshest/most rested muscle groups.
-Use progressive overload based on their last logged weights and reps. Prefer matching exercise names from their known exercise list when appropriate.
+Analyze the user's muscle recovery readiness, 30-day exercise history, and medical safety constraints below, then recommend today's workout with EXACTLY ${exerciseCount} top exercises targeting the freshest/most rested muscle groups.
+Prefer matching exercise names from their known exercise list when appropriate.
+
+${safetyBlock}
+
+CONSERVATIVE 3-4 WEEK DOUBLE-PROGRESSION RULES (MANDATORY):
+1. NEVER increase weight immediately after only 1 or 2 sessions at a given load.
+2. Keep the SAME weight across sessions while building reps from 8 up to 10-12 reps across ALL sets.
+3. ONLY recommend a small weight bump (+2.5 kg on barbells/cables/machines, +1 to +2 kg on dumbbells) once the 30-day history shows at least 3-4 completed sessions at that weight with 10-12 reps completed on ALL sets. When bumping weight, reset target reps back to 8 reps.
+4. For every exercise, include a concise "progressionNote" stating why the weight stayed the same (e.g., "Session 2 of 4 at 10 kg — build to 3x12 before moving to 12.5 kg") or why it progressed.
 
 Recovery readiness (last 14 days):
 ${JSON.stringify(payload.recoverySummary || [])}
+
+30-day per-exercise progression summary (sessions, dates, weights, reps achieved):
+${JSON.stringify(payload.thirtyDaySummary || [])}
 
 Recent workout history (last 14 days):
 ${JSON.stringify(payload.recentLogs || [])}
@@ -170,7 +210,7 @@ ${JSON.stringify(payload.knownExercises || [])}
 Return ONLY valid JSON with this exact schema:
 {
   "focusTitle": "Short title e.g. Upper Push & Arms",
-  "rationale": "One concise sentence explaining why these muscles are ready today.",
+  "rationale": "One concise sentence explaining why these muscles are ready today and how safety/progression was applied.",
   "exercises": [
     {
       "name": "Exercise Name",
@@ -180,11 +220,30 @@ Return ONLY valid JSON with this exact schema:
       "sets": 3,
       "reps": 10,
       "weight": 40,
+      "progressionNote": "Session 2 of 4 at 40 kg — build to 3x12 before moving to 42.5 kg",
       "formCues": [
         "Setup: brief body/grip setup cue.",
         "Execution: brief movement path & tempo cue.",
         "Control: brief breathing or lockout cue."
       ]
+    }
+  ]
+}`;
+}
+
+function buildExtractIntelPrompt(payload) {
+  return `You are a sports-medicine & strength-training safety assistant.
+Read the attached medical report, discharge summary, imaging report, or physio note (${payload.fileName || 'uploaded document'}).
+Extract concise, actionable gym training precautions and movement contraindications so an AI workout coach knows which movements/loads to avoid and which safer alternatives to favor.
+
+Return ONLY valid JSON with this exact schema:
+{
+  "constraintsSummary": "Concise bullet-style plain text summary of training precautions & movements to avoid (max 6 lines).",
+  "suggestedNotes": [
+    {
+      "title": "Short condition/history title",
+      "timeframe": "e.g. 3 months ago or ongoing",
+      "detail": "Specific gym precaution / movement contraindication"
     }
   ]
 }`;
@@ -236,6 +295,27 @@ function buildGeminiBody(payload, model = '') {
     };
   }
 
+  if (payload.action === 'extract_intel') {
+    const parts = [{ text: buildExtractIntelPrompt(payload) }];
+    if (payload.fileBase64) {
+      parts.push({
+        inlineData: {
+          mimeType: payload.mimeType || 'application/pdf',
+          data: payload.fileBase64,
+        },
+      });
+    }
+    return {
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 2048,
+        responseMimeType: 'application/json',
+        ...thinkingPatch,
+      },
+    };
+  }
+
   const parts = [{ text: buildScanPrompt(payload) }];
   if (payload.imageBase64) {
     parts.push({
@@ -266,7 +346,7 @@ function parseJsonResponse(rawText) {
   return JSON.parse(cleaned);
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = AI_TIMEOUT_MS) {
+async function fetchWithTimeout(url, options, timeoutMs = FALLBACK_TIMEOUT_MS) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -279,11 +359,17 @@ async function fetchWithTimeout(url, options, timeoutMs = AI_TIMEOUT_MS) {
 async function callGeminiModel(apiKey, model, payload) {
   const cleanKey = (apiKey || '').trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-  const res = await fetchWithTimeout(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(buildGeminiBody(payload, model)),
-  });
+  const timeoutMs =
+    model === 'gemini-4-hydrogen' ? HYDROGEN_TIMEOUT_MS : FALLBACK_TIMEOUT_MS;
+  const res = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildGeminiBody(payload, model)),
+    },
+    timeoutMs
+  );
 
   if (!res.ok) {
     let msg = `${model} HTTP ${res.status}`;
@@ -367,15 +453,23 @@ export async function testGeminiKey(rawKey) {
 
 async function callOpenAICompatible({ url, apiKey, model, badge, payload, extraHeaders = {} }) {
   const isCoach = payload.action === 'coach';
-  const promptText = isCoach ? buildCoachPrompt(payload) : buildScanPrompt(payload);
+  const isExtract = payload.action === 'extract_intel';
+  const promptText = isCoach
+    ? buildCoachPrompt(payload)
+    : isExtract
+      ? buildExtractIntelPrompt(payload)
+      : buildScanPrompt(payload);
+  const imgBase64 =
+    payload.imageBase64 ||
+    (isExtract && payload.mimeType?.startsWith('image/') ? payload.fileBase64 : '');
   const content =
-    !isCoach && payload.imageBase64
+    !isCoach && imgBase64
       ? [
           { type: 'text', text: promptText },
           {
             type: 'image_url',
             image_url: {
-              url: `data:${payload.mimeType || 'image/jpeg'};base64,${payload.imageBase64}`,
+              url: `data:${payload.mimeType || 'image/jpeg'};base64,${imgBase64}`,
             },
           },
         ]
