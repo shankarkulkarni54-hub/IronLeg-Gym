@@ -1058,7 +1058,7 @@ export default function App() {
       <div aria-hidden="true" className="bottom-safe-fade" />
       <nav
         aria-label="Primary Navigation"
-        className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 rounded-2xl liquid-glass-nav p-1.5"
+        className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-md z-30 liquid-glass-nav p-1.5"
       >
         <div className="grid grid-cols-5 gap-1">
           {[
@@ -1075,9 +1075,9 @@ export default function App() {
                 setShowExercisePicker(false);
                 setActiveTab(id);
               }}
-              className={`h-12 px-1 rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer active:scale-[0.96] transition-[transform,background-color,color] duration-150 ease-athletic ${
+              className={`h-12 px-1 rounded-[20px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer active:scale-[0.95] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
                 active
-                  ? 'bg-[#F97316] text-[#090A0D] font-semibold'
+                  ? 'liquid-glass-tab-active'
                   : 'text-[#949BA8] hover:text-[#F5F5F7]'
               }`}
             >
