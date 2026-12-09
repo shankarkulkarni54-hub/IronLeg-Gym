@@ -178,7 +178,13 @@ Return ONLY valid JSON with this exact schema:
     }
 
     const data = await res.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const parts = Array.isArray(data?.candidates?.[0]?.content?.parts)
+      ? data.candidates[0].content.parts
+      : [];
+    const answerPart =
+      parts.find((p: { thought?: boolean; text?: string }) => !p?.thought && typeof p?.text === 'string' && p.text.trim()) ||
+      parts[parts.length - 1];
+    const rawText = answerPart?.text || '';
     const parsed = extractJsonText(rawText);
 
     return new Response(

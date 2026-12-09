@@ -241,7 +241,7 @@
   }
 }
 
-/* Light Mode Theme Overrides — Pure Monochrome (Black / Charcoal / Bold Black) */
+/* Light Mode Theme Overrides — Matte Charcoal & Subtle Dull Accents */
 :root[data-theme="light"] {
   color-scheme: light;
   --bg-canvas: #F4F5F7;
@@ -250,8 +250,8 @@
   --border-hairline: rgba(17, 18, 21, 0.10);
   --text-bone: #111215;
   --text-muted: #4A4F5A;
-  --accent-orange: #111215;
-  --accent-emerald: #262930;
+  --accent-orange: #9A4D1C;
+  --accent-emerald: #2D6A4F;
 }
 
 :root[data-theme="light"] body {
@@ -345,18 +345,24 @@
   color: #FFFFFF !important;
 }
 
-/* Monochrome Tinted Pills, Badges & Dots (Zero Green / Zero Orange / Zero Purple / Zero Blue) */
+/* Subtle Dull Matte Tinted Pills, Badges & Dots */
 :root[data-theme="light"] [class*="bg-orange-500"],
-:root[data-theme="light"] [class*="bg-amber-500"],
-:root[data-theme="light"] [class*="bg-emerald-500"],
+:root[data-theme="light"] [class*="bg-amber-500"] {
+  background-color: rgba(154, 77, 28, 0.10) !important;
+}
+
+:root[data-theme="light"] [class*="bg-emerald-500"] {
+  background-color: rgba(45, 106, 79, 0.10) !important;
+}
+
 :root[data-theme="light"] [class*="bg-violet-500"],
 :root[data-theme="light"] [class*="bg-sky-500"] {
-  background-color: rgba(17, 18, 21, 0.07) !important;
+  background-color: rgba(71, 85, 105, 0.10) !important;
 }
 
 :root[data-theme="light"] .bg-emerald-400,
 :root[data-theme="light"] .bg-emerald-500 {
-  background-color: #111215 !important;
+  background-color: #3A6B56 !important;
 }
 
 :root[data-theme="light"] .bg-white\/\[0\.04\],
@@ -365,12 +371,15 @@
   background-color: rgba(17, 18, 21, 0.06) !important;
 }
 
-/* Monochrome Ink Hierarchy: Bold Black (#090A0D / #111215) & Charcoal (#4A4F5A) */
+/* Ink Hierarchy: Bold Charcoal (#111215), Muted Slate (#4A4F5A) & Dull Semantic Tones */
 :root[data-theme="light"] .text-\[\#F5F5F7\],
 :root[data-theme="light"] .text-\[\#F5F5F7\]\/90,
-:root[data-theme="light"] .text-\[\#F5F5F7\]\/85,
-:root[data-theme="light"] .text-\[\#F97316\] {
+:root[data-theme="light"] .text-\[\#F5F5F7\]\/85 {
   color: #111215 !important;
+}
+
+:root[data-theme="light"] .text-\[\#F97316\] {
+  color: #9A4D1C !important;
 }
 
 :root[data-theme="light"] .text-\[\#949BA8\],
@@ -379,21 +388,27 @@
 }
 
 :root[data-theme="light"] .text-emerald-300,
-:root[data-theme="light"] .text-emerald-400,
+:root[data-theme="light"] .text-emerald-400 {
+  color: #2D6A4F !important;
+}
+
 :root[data-theme="light"] .text-orange-300,
-:root[data-theme="light"] .text-amber-300,
+:root[data-theme="light"] .text-amber-300 {
+  color: #9A4D1C !important;
+}
+
 :root[data-theme="light"] .text-violet-300,
 :root[data-theme="light"] .text-violet-400,
 :root[data-theme="light"] .text-sky-400 {
-  color: #1F2329 !important;
+  color: #3B5270 !important;
 }
 
 :root[data-theme="light"] .text-rose-300,
 :root[data-theme="light"] .text-rose-400 {
-  color: #BE123C !important;
+  color: #9F1239 !important;
 }
 
-/* Monochrome Hairlines & Active Borders */
+/* Hairlines & Subtle Dull Active Borders */
 :root[data-theme="light"] .border-white\/\[0\.05\],
 :root[data-theme="light"] .border-white\/\[0\.06\],
 :root[data-theme="light"] .border-white\/\[0\.07\],
@@ -406,14 +421,20 @@
 }
 
 :root[data-theme="light"] [class*="border-orange-500"],
-:root[data-theme="light"] [class*="border-emerald-500"],
-:root[data-theme="light"] [class*="border-violet-500"],
-:root[data-theme="light"] [class*="border-sky-500"],
 :root[data-theme="light"] [class*="border-[#F97316]"] {
-  border-color: rgba(17, 18, 21, 0.35) !important;
+  border-color: rgba(154, 77, 28, 0.30) !important;
 }
 
-/* Anatomical & Runner SVGs in Light Mode — Pure Monochrome Charcoal & Bold Black */
+:root[data-theme="light"] [class*="border-emerald-500"] {
+  border-color: rgba(45, 106, 79, 0.30) !important;
+}
+
+:root[data-theme="light"] [class*="border-violet-500"],
+:root[data-theme="light"] [class*="border-sky-500"] {
+  border-color: rgba(59, 82, 112, 0.28) !important;
+}
+
+/* Anatomical & Runner SVGs in Light Mode — Muted Slate Silhouette & Dull Terracotta Muscles */
 :root[data-theme="light"] svg g[fill="#12151E"],
 :root[data-theme="light"] svg g[fill="#14171F"] {
   fill: #E2E5EC !important;
@@ -431,25 +452,25 @@
 }
 
 :root[data-theme="light"] svg path[fill^="url(#trainedFiberGrad"] {
-  fill: #2B2F38 !important;
+  fill: #A65A38 !important;
 }
 
 :root[data-theme="light"] svg path[fill="url(#activeMuscleGrad)"] {
-  fill: #000000 !important;
+  fill: #7C3618 !important;
 }
 
 :root[data-theme="light"] svg path[stroke="#F97316"],
 :root[data-theme="light"] svg line[stroke="#F97316"],
 :root[data-theme="light"] svg line[stroke="#FB923C"],
 :root[data-theme="light"] svg line[stroke="#FDBA74"] {
-  stroke: #111215 !important;
+  stroke: #9A4D1C !important;
 }
 
 :root[data-theme="light"] svg path[stroke="#FDBA74"] {
-  stroke: #000000 !important;
+  stroke: #7C3618 !important;
 }
 
 :root[data-theme="light"] svg circle[fill="#F97316"],
 :root[data-theme="light"] svg circle[fill="#FDBA74"] {
-  fill: #111215 !important;
+  fill: #9A4D1C !important;
 }

@@ -3,6 +3,7 @@ import {
   Sparkles,
   Loader2,
   ArrowDownToLine,
+  ArrowLeftRight,
   RefreshCw,
   ChevronDown,
   Plus,
@@ -98,6 +99,8 @@ export default function AICoachCard({
   onOpenAISettings,
 }) {
   const [loading, setLoading] = useState(false);
+  const [swappingIndex, setSwappingIndex] = useState(null);
+  const [swappedOutNames, setSwappedOutNames] = useState([]);
   const [error, setError] = useState('');
   const [plan, setPlan] = useState(() => loadStoredCoachPlan());
   const [exerciseCount, setExerciseCount] = useState(5);
@@ -149,6 +152,90 @@ export default function AICoachCard({
     );
   };
 
+  const handleSwapExercise = async (ex, idx) => {
+    if (!plan || swappingIndex !== null) return;
+    setError('');
+    setSwappingIndex(idx);
+
+    const excludedNames = Array.from(
+      new Set([
+        ...swappedOutNames,
+        ...plan.exercises.map((item) => item?.name).filter(Boolean),
+      ])
+    );
+
+    try {
+      const todayKey = selectedDate || toDateKey();
+      const thirtyDaySummary = buildThirtyDaySummary(logsByDate, todayKey);
+      const knownExercises = (allExercises || []).slice(0, 60).map((e) => ({
+        name: e.name,
+        muscleGroup: e.muscleGroup,
+        equipment: e.equipment,
+        trackingType: e.trackingType,
+      }));
+
+      const res = await callIronLegAI({
+        action: 'swap_exercise',
+        exercise: ex,
+        excludedNames,
+        safetyRules: activeIntel,
+        thirtyDaySummary,
+        knownExercises,
+      });
+
+      const replacement = res?.exercise;
+      if (!replacement?.name) {
+        throw new Error('Could not find an alternative exercise.');
+      }
+
+      setSwappedOutNames((prev) => [...prev, ex.name]);
+      setPlan((prev) => {
+        if (!prev) return null;
+        const nextExercises = [...prev.exercises];
+        nextExercises[idx] = {
+          ...replacement,
+          muscleGroup: replacement.muscleGroup || ex.muscleGroup,
+        };
+        return {
+          ...prev,
+          exercises: nextExercises,
+          modelUsed: res.modelUsed || prev.modelUsed,
+          hydrogenFallbackReason: res.hydrogenFallbackReason || '',
+        };
+      });
+    } catch (err) {
+      const excludedLower = new Set(excludedNames.map((n) => n.toLowerCase()));
+      const localAlt = (allExercises || []).find(
+        (candidate) =>
+          candidate.muscleGroup === ex.muscleGroup &&
+          !excludedLower.has((candidate.name || '').toLowerCase())
+      );
+      if (localAlt) {
+        setSwappedOutNames((prev) => [...prev, ex.name]);
+        setPlan((prev) => {
+          if (!prev) return null;
+          const nextExercises = [...prev.exercises];
+          nextExercises[idx] = {
+            name: localAlt.name,
+            muscleGroup: localAlt.muscleGroup,
+            equipment: localAlt.equipment,
+            trackingType: localAlt.trackingType || ex.trackingType || 'weight_reps',
+            sets: ex.sets || 3,
+            reps: ex.reps || 10,
+            weight: ex.weight || 0,
+            progressionNote: `Swapped for ${ex.muscleGroup} (${localAlt.equipment})`,
+            formCues: Array.isArray(localAlt.formCues) ? localAlt.formCues : [],
+          };
+          return { ...prev, exercises: nextExercises };
+        });
+      } else {
+        setError(err?.message || 'Failed to swap exercise.');
+      }
+    } finally {
+      setSwappingIndex(null);
+    }
+  };
+
   const activeIntel = useMemo(() => {
     const notes = (healthIntel?.notes || []).filter((n) => n.active !== false);
     const constraintsText =
@@ -186,6 +273,7 @@ export default function AICoachCard({
   const handleGenerate = async () => {
     setLoading(true);
     setError('');
+    setSwappedOutNames([]);
     try {
       const todayKey = selectedDate || toDateKey();
       const cutoff = addDays(todayKey, -14);
@@ -386,14 +474,14 @@ export default function AICoachCard({
                     isOpen ? 'border-orange-500/45' : 'border-white/[0.07]'
                   } px-3 py-2.5`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col gap-2">
                     <button
                       type="button"
                       onClick={() => toggleCard(idx)}
                       aria-expanded={isOpen}
-                      className="min-w-0 flex-1 text-left cursor-pointer active:scale-[0.99] transition-transform"
+                      className="min-w-0 w-full text-left cursor-pointer active:scale-[0.99] transition-transform"
                     >
-                      <div className="text-xs font-bold text-[#F5F5F7] truncate">
+                      <div className="text-xs font-bold text-[#F5F5F7] leading-snug">
                         {ex.name}
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-[#949BA8] mt-0.5">
@@ -410,7 +498,22 @@ export default function AICoachCard({
                       )}
                     </button>
 
-                    <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSwapExercise(ex, idx)}
+                        disabled={swappingIndex !== null}
+                        title="Don't have this equipment? Swap for another exercise targeting the same muscle"
+                        aria-label={`Swap ${ex.name} for another ${ex.muscleGroup} exercise`}
+                        className="h-7 px-2.5 rounded-lg bg-[#12141A] hover:bg-[#181B23] border border-white/[0.08] hover:border-white/20 text-[#949BA8] hover:text-[#F5F5F7] text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer active:scale-95 transition-colors disabled:opacity-50"
+                      >
+                        {swappingIndex === idx ? (
+                          <Loader2 className="w-3 h-3 animate-spin text-[#F97316]" />
+                        ) : (
+                          <ArrowLeftRight className="w-3 h-3" strokeWidth={1.75} />
+                        )}
+                        <span>Swap</span>
+                      </button>
                       {onAddSingleExercise && (
                         <button
                           type="button"
@@ -462,10 +565,15 @@ export default function AICoachCard({
             Load all into today’s log
           </button>
           {plan.modelUsed && (
-            <div className="flex items-center justify-end">
+            <div className="flex flex-col items-end gap-1">
               <span className="px-2 py-0.5 rounded-md bg-[#090A0D] border border-white/[0.08] font-mono-nums text-[11px] text-[#949BA8]">
                 {plan.modelUsed}
               </span>
+              {plan.hydrogenFallbackReason && (
+                <span className="text-[10px] text-[#949BA8]/80 text-right break-words">
+                  Hydrogen skipped: {plan.hydrogenFallbackReason}
+                </span>
+              )}
             </div>
           )}
         </div>

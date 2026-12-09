@@ -4,7 +4,7 @@ import { addDays, parseDateKey, toDateKey } from '../utils/workoutMath';
 const GEMINI_KEY_STORAGE = 'ironleg_gemini_api_key_v1';
 const GROQ_KEY_STORAGE = 'ironleg_groq_api_key_v1';
 const OPENROUTER_KEY_STORAGE = 'ironleg_openrouter_api_key_v1';
-const HYDROGEN_TIMEOUT_MS = 20000;
+const HYDROGEN_TIMEOUT_MS = 30000;
 const FALLBACK_TIMEOUT_MS = 12000;
 const GEMINI_MODELS = [
   'gemini-4-hydrogen',
@@ -242,6 +242,73 @@ Return ONLY valid JSON with this exact schema:
 }`;
 }
 
+function buildSwapExercisePrompt(payload) {
+  const ex = payload.exercise || {};
+  const safety = payload.safetyRules || {};
+  const safetyLines = [];
+  if (safety.constraintsText) {
+    safetyLines.push(`General precautions: "${safety.constraintsText}"`);
+  }
+  for (const note of safety.notes || []) {
+    if (note?.active === false) continue;
+    const rule = note.normalizedRule || note.detail || note.title;
+    if (rule) {
+      safetyLines.push(
+        `- ${note.title || 'Condition'}${note.timeframe ? ` (${note.timeframe})` : ''}: ${rule}`
+      );
+    }
+  }
+  const safetyBlock = safetyLines.length
+    ? `ACTIVE MEDICAL / INJURY SAFETY RULES (MUST OBEY):\n${safetyLines.join('\n')}`
+    : 'No active medical or injury constraints logged.';
+
+  return `You are an expert strength-training coach for the IronLeg gym app.
+The user does NOT have access to "${ex.name || 'this exercise'}" (${ex.equipment || 'equipment'}) at their gym today.
+Suggest ONE practical alternative exercise targeting the EXACT SAME muscle group ("${ex.muscleGroup || 'Chest'}") using different equipment or setup.
+Do NOT suggest any exercise in the excluded list below.
+
+${safetyBlock}
+
+Original exercise to replace:
+${JSON.stringify({
+  name: ex.name,
+  muscleGroup: ex.muscleGroup,
+  equipment: ex.equipment,
+  trackingType: ex.trackingType,
+  sets: ex.sets,
+  reps: ex.reps,
+  weight: ex.weight,
+})}
+
+Excluded exercise names (do NOT repeat any of these):
+${JSON.stringify(payload.excludedNames || [])}
+
+30-day per-exercise progression summary:
+${JSON.stringify(payload.thirtyDaySummary || [])}
+
+Known exercises (prefer matching a clean name if fitting):
+${JSON.stringify(payload.knownExercises || [])}
+
+Return ONLY valid JSON with this exact schema:
+{
+  "exercise": {
+    "name": "Alternative Exercise Name",
+    "muscleGroup": "${ex.muscleGroup || 'Chest'}",
+    "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
+    "trackingType": "weight_reps|reps_only|duration_distance",
+    "sets": ${Number(ex.sets) || 3},
+    "reps": ${Number(ex.reps) || 10},
+    "weight": ${Number(ex.weight) || 20},
+    "progressionNote": "Concise 1-line progression or starting load note.",
+    "formCues": [
+      "Setup: brief body/grip setup cue.",
+      "Execution: brief movement path & tempo cue.",
+      "Control: brief breathing or lockout cue."
+    ]
+  }
+}`;
+}
+
 function buildNormalizeIntelPrompt(payload) {
   const inputBlock =
     payload.kind === 'constraints'
@@ -356,6 +423,18 @@ function buildGeminiBody(payload, model = '') {
     };
   }
 
+  if (payload.action === 'swap_exercise') {
+    return {
+      contents: [{ role: 'user', parts: [{ text: buildSwapExercisePrompt(payload) }] }],
+      generationConfig: {
+        temperature: 0.45,
+        maxOutputTokens: model === 'gemini-4-hydrogen' ? 4096 : 1024,
+        responseMimeType: 'application/json',
+        ...thinkingPatch,
+      },
+    };
+  }
+
   if (payload.action === 'normalize_intel') {
     return {
       contents: [{ role: 'user', parts: [{ text: buildNormalizeIntelPrompt(payload) }] }],
@@ -416,7 +495,16 @@ function parseJsonResponse(rawText) {
     .replace(/^```\s*/i, '')
     .replace(/\s*```$/, '')
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw new Error('Model returned invalid JSON');
+  }
 }
 
 async function fetchWithTimeout(url, options, timeoutMs = FALLBACK_TIMEOUT_MS) {
@@ -456,8 +544,19 @@ async function callGeminiModel(apiKey, model, payload) {
   }
 
   const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  return { ...parseJsonResponse(rawText), modelUsed: model };
+  const candidate = data?.candidates?.[0];
+  const parts = candidate?.content?.parts || [];
+  const nonThoughtText = parts
+    .filter((p) => !p?.thought && typeof p?.text === 'string' && p.text.trim())
+    .map((p) => p.text)
+    .join('\n');
+  const rawText = nonThoughtText || parts[parts.length - 1]?.text || '';
+  try {
+    return { ...parseJsonResponse(rawText), modelUsed: model };
+  } catch {
+    const finish = candidate?.finishReason ? ` (${candidate.finishReason})` : '';
+    throw new Error(`Invalid JSON from ${model}${finish}`);
+  }
 }
 
 export async function testGeminiKey(rawKey) {
@@ -526,23 +625,26 @@ export async function testGeminiKey(rawKey) {
 
 async function callOpenAICompatible({ url, apiKey, model, badge, payload, extraHeaders = {} }) {
   const isCoach = payload.action === 'coach';
+  const isSwap = payload.action === 'swap_exercise';
   const isExtract = payload.action === 'extract_intel';
   const isNormalize = payload.action === 'normalize_intel';
   const isPolish = payload.action === 'polish_text';
   const promptText = isCoach
     ? buildCoachPrompt(payload)
-    : isPolish
-      ? buildPolishTextPrompt(payload)
-      : isNormalize
-        ? buildNormalizeIntelPrompt(payload)
-        : isExtract
-          ? buildExtractIntelPrompt(payload)
-          : buildScanPrompt(payload);
+    : isSwap
+      ? buildSwapExercisePrompt(payload)
+      : isPolish
+        ? buildPolishTextPrompt(payload)
+        : isNormalize
+          ? buildNormalizeIntelPrompt(payload)
+          : isExtract
+            ? buildExtractIntelPrompt(payload)
+            : buildScanPrompt(payload);
   const imgBase64 =
     payload.imageBase64 ||
     (isExtract && payload.mimeType?.startsWith('image/') ? payload.fileBase64 : '');
   const content =
-    !isCoach && !isNormalize && !isPolish && imgBase64
+    !isCoach && !isSwap && !isNormalize && !isPolish && imgBase64
       ? [
           { type: 'text', text: promptText },
           {
@@ -593,28 +695,62 @@ export async function callIronLegAI(payload) {
   const providers = [];
   if (geminiKey) {
     for (const model of GEMINI_MODELS) {
-      providers.push(() => callGeminiModel(geminiKey, model, payload));
+      providers.push({
+        name: model,
+        run: () => callGeminiModel(geminiKey, model, payload),
+      });
     }
   }
 
   if (
     payload.action === 'coach' ||
+    payload.action === 'swap_exercise' ||
     payload.action === 'normalize_intel' ||
     payload.action === 'polish_text'
   ) {
     if (groqKey) {
-      providers.push(() =>
-        callOpenAICompatible({
-          url: 'https://api.groq.com/openai/v1/chat/completions',
-          apiKey: groqKey,
-          model: 'openai/gpt-oss-120b',
-          badge: 'groq • gpt-oss-120b',
-          payload,
-        })
-      );
+      providers.push({
+        name: 'groq',
+        run: () =>
+          callOpenAICompatible({
+            url: 'https://api.groq.com/openai/v1/chat/completions',
+            apiKey: groqKey,
+            model: 'openai/gpt-oss-120b',
+            badge: 'groq • gpt-oss-120b',
+            payload,
+          }),
+      });
     }
     if (openRouterKey) {
-      providers.push(() =>
+      providers.push({
+        name: 'openrouter',
+        run: () =>
+          callOpenAICompatible({
+            url: 'https://openrouter.ai/api/v1/chat/completions',
+            apiKey: openRouterKey,
+            model: 'openrouter/free',
+            badge: 'openrouter • free',
+            payload,
+            extraHeaders: { 'X-Title': 'IronLeg' },
+          }),
+      });
+    }
+  } else if (openRouterKey) {
+    providers.push({
+      name: 'openrouter-gemma',
+      run: () =>
+        callOpenAICompatible({
+          url: 'https://openrouter.ai/api/v1/chat/completions',
+          apiKey: openRouterKey,
+          model: 'google/gemma-4-26b-a4b-it:free',
+          badge: 'openrouter • gemma-4-26b',
+          payload,
+          extraHeaders: { 'X-Title': 'IronLeg' },
+        }),
+    });
+    providers.push({
+      name: 'openrouter-free',
+      run: () =>
         callOpenAICompatible({
           url: 'https://openrouter.ai/api/v1/chat/completions',
           apiKey: openRouterKey,
@@ -622,44 +758,34 @@ export async function callIronLegAI(payload) {
           badge: 'openrouter • free',
           payload,
           extraHeaders: { 'X-Title': 'IronLeg' },
-        })
-      );
-    }
-  } else if (openRouterKey) {
-    providers.push(() =>
-      callOpenAICompatible({
-        url: 'https://openrouter.ai/api/v1/chat/completions',
-        apiKey: openRouterKey,
-        model: 'google/gemma-4-26b-a4b-it:free',
-        badge: 'openrouter • gemma-4-26b',
-        payload,
-        extraHeaders: { 'X-Title': 'IronLeg' },
-      })
-    );
-    providers.push(() =>
-      callOpenAICompatible({
-        url: 'https://openrouter.ai/api/v1/chat/completions',
-        apiKey: openRouterKey,
-        model: 'openrouter/free',
-        badge: 'openrouter • free',
-        payload,
-        extraHeaders: { 'X-Title': 'IronLeg' },
-      })
-    );
+        }),
+    });
   }
 
   if (providers.length > 0) {
     let lastErr = null;
-    for (const runProvider of providers) {
+    let hydrogenFallbackReason = '';
+    for (const provider of providers) {
       try {
-        return await runProvider();
+        const result = await provider.run();
+        if (hydrogenFallbackReason && result && typeof result === 'object') {
+          result.hydrogenFallbackReason = hydrogenFallbackReason;
+        }
+        return result;
       } catch (err) {
         lastErr = err;
+        if (provider.name === 'gemini-4-hydrogen') {
+          hydrogenFallbackReason =
+            err?.name === 'AbortError'
+              ? 'Timed out after 30s'
+              : err?.message || 'Failed';
+          console.warn('[IronLeg AI] gemini-4-hydrogen failed, falling back:', hydrogenFallbackReason);
+        }
       }
     }
     const reason =
       lastErr?.name === 'AbortError'
-        ? 'Request timed out (8s)'
+        ? 'Request timed out'
         : lastErr?.message || 'All providers failed';
     throw new Error(`AI request failed: ${reason}`);
   }
