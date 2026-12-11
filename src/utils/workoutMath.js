@@ -63,7 +63,9 @@ export function calcEntryVolume(entry) {
     const w = Number(s.weight) || 0;
     const r = Number(s.reps) || 0;
     if (entry.trackingType === 'reps_only') return acc + r;
+    if (entry.trackingType === 'timed_hold') return acc + r;
     if (entry.trackingType === 'duration_distance') return acc + r;
+    if (entry.trackingType === 'hiit_interval') return acc + r;
     return acc + w * r;
   }, 0);
 }
@@ -119,7 +121,13 @@ export function estimateDailyCalories(entries = [], bodyWeightKg = 75) {
 
   for (const entry of entries) {
     const sets = Array.isArray(entry.sets) ? entry.sets : [];
-    if (entry.trackingType === 'duration_distance') {
+    if (entry.trackingType === 'timed_hold') {
+      const totalSecs = sets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0);
+      totalKcal += (totalSecs / 60) * 4 * weightFactor;
+    } else if (entry.trackingType === 'hiit_interval') {
+      const totalWorkSecs = sets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0);
+      totalKcal += (totalWorkSecs / 60) * 11 * weightFactor;
+    } else if (entry.trackingType === 'duration_distance') {
       const totalMins = sets.reduce((sum, s) => sum + (Number(s.reps) || 0), 0);
       totalKcal += totalMins * 8 * weightFactor;
     } else if (entry.trackingType === 'reps_only') {

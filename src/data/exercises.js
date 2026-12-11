@@ -22,8 +22,29 @@ export const EQUIPMENT_TYPES = [
 export const TRACKING_TYPES = [
   { id: 'weight_reps', label: 'Weight × Reps', short: 'kg × reps' },
   { id: 'reps_only', label: 'Reps Only', short: 'reps' },
+  { id: 'timed_hold', label: 'Timed Hold (sec)', short: 'sec' },
   { id: 'duration_distance', label: 'Duration / Distance', short: 'min / km' },
+  { id: 'hiit_interval', label: 'HIIT Interval', short: 'work / rest (s)' },
 ];
+
+export function inferTrackingType(name = '', current = '', extra = {}) {
+  const n = String(name || '').toLowerCase();
+  if (
+    extra?.type === 'hiit' ||
+    String(extra?.category || '').toUpperCase() === 'HIIT' ||
+    /\b(hiit|interval|intervals|sprint|sprints|tabata|emom)\b/i.test(n)
+  ) {
+    return 'hiit_interval';
+  }
+  if (
+    /\b(plank|side plank|hollow hold|hollow body|dead hang|wall sit|l-sit|isometric|static hold)\b/i.test(
+      n
+    )
+  ) {
+    return 'timed_hold';
+  }
+  return current || 'weight_reps';
+}
 
 export function inferEquipmentFromName(name = '', current = '') {
   const n = String(name).toLowerCase();
@@ -32,7 +53,7 @@ export function inferEquipmentFromName(name = '', current = '') {
   if (/\b(machine|pec deck|leg press|hack squat|leg extension|leg curl|smith)\b/.test(n)) {
     return 'Machine';
   }
-  if (/\b(bodyweight|push-up|pushup|pull-up|pullup|chin-up|chinup|plank|dip|rollout|sit-up)\b/.test(n)) {
+  if (/\b(bodyweight|push-up|pushup|pull-up|pullup|chin-up|chinup|plank|hollow hold|dead hang|wall sit|dip|rollout|sit-up)\b/.test(n)) {
     return 'Bodyweight';
   }
   if (/\b(barbell|ez-bar|ez bar|pendlay)\b/.test(n)) return 'Barbell';
@@ -118,15 +139,23 @@ export const DEFAULT_EXERCISES = [
   { id: 'leg-press-calf-raise', name: 'Leg Press Calf Raise', muscleGroup: 'Calves', equipment: 'Machine', trackingType: 'weight_reps' },
   { id: 'single-leg-calf-raise', name: 'Single-Leg Dumbbell Calf Raise', muscleGroup: 'Calves', equipment: 'Dumbbell', trackingType: 'weight_reps' },
 
-  // Core (6)
+  // Core (9)
   { id: 'hanging-leg-raise', name: 'Hanging Leg Raise', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'reps_only' },
   { id: 'cable-crunch', name: 'Kneeling Cable Crunch', muscleGroup: 'Core', equipment: 'Cable', trackingType: 'weight_reps' },
   { id: 'ab-wheel-rollout', name: 'Ab Wheel Rollout', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'reps_only' },
-  { id: 'plank', name: 'Plank Hold', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'duration_distance' },
+  { id: 'plank', name: 'Plank Hold', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'timed_hold' },
+  { id: 'side-plank', name: 'Side Plank', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'timed_hold' },
+  { id: 'hollow-hold', name: 'Hollow Hold', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'timed_hold' },
+  { id: 'dead-hang', name: 'Dead Hang', muscleGroup: 'Back', equipment: 'Bodyweight', trackingType: 'timed_hold' },
+  { id: 'wall-sit', name: 'Wall Sit', muscleGroup: 'Quads', equipment: 'Bodyweight', trackingType: 'timed_hold' },
   { id: 'russian-twist', name: 'Weighted Russian Twist', muscleGroup: 'Core', equipment: 'Dumbbell', trackingType: 'weight_reps' },
   { id: 'decline-sit-up', name: 'Decline Sit-Up', muscleGroup: 'Core', equipment: 'Bodyweight', trackingType: 'reps_only' },
 
-  // Cardio (5)
+  // Cardio & HIIT (9)
+  { id: 'incline-treadmill-intervals', name: 'Incline Treadmill Intervals', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'hiit_interval' },
+  { id: 'air-bike-sprints', name: 'Air Bike Sprints', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'hiit_interval' },
+  { id: 'rowing-intervals', name: 'Rowing Ergometer Intervals', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'hiit_interval' },
+  { id: 'battle-rope-intervals', name: 'Battle Rope Intervals', muscleGroup: 'Cardio', equipment: 'Bodyweight', trackingType: 'hiit_interval' },
   { id: 'treadmill-run', name: 'Treadmill Run', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },
   { id: 'stationary-bike', name: 'Stationary Bike', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },
   { id: 'rowing-machine', name: 'Rowing Ergometer', muscleGroup: 'Cardio', equipment: 'Machine', trackingType: 'duration_distance' },

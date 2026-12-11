@@ -15,7 +15,11 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import { DEFAULT_EXERCISES, inferEquipmentFromName } from './data/exercises';
+import {
+  DEFAULT_EXERCISES,
+  inferEquipmentFromName,
+  inferTrackingType,
+} from './data/exercises';
 import {
   loadLocalLogs,
   saveLocalLogs,
@@ -244,7 +248,10 @@ export default function App() {
               row.exercise_name,
               row.equipment || matchedEx?.equipment
             ),
-            trackingType: matchedEx?.trackingType || 'weight_reps',
+            trackingType: inferTrackingType(
+              row.exercise_name,
+              matchedEx?.trackingType || 'weight_reps'
+            ),
             sets: parsedSets,
             notes: row.notes || undefined,
             updatedAt: row.created_at,
@@ -406,13 +413,18 @@ export default function App() {
     let cardioMinutes = 0;
     let cardioDistance = 0;
     for (const e of currentDayEntries) {
+      const t = inferTrackingType(e.exerciseName, e.trackingType);
       sets += e.sets?.length || 0;
-      if (e.trackingType === 'weight_reps') {
+      if (t === 'weight_reps') {
         volume += calcEntryVolume(e);
-      } else if (e.trackingType === 'duration_distance') {
+      } else if (t === 'duration_distance') {
         for (const s of e.sets || []) {
           cardioMinutes += Number(s.reps) || 0;
           cardioDistance += Number(s.distance) || 0;
+        }
+      } else if (t === 'hiit_interval') {
+        for (const s of e.sets || []) {
+          cardioMinutes += ((Number(s.reps) || 0) + (Number(s.distance) || 0)) / 60;
         }
       }
     }
@@ -488,6 +500,36 @@ export default function App() {
       return;
     }
 
+    const resolvedTracking = inferTrackingType(
+      exercise.name,
+      exercise.trackingType || 'weight_reps'
+    );
+    const defaultSets =
+      resolvedTracking === 'hiit_interval'
+        ? Array.from({ length: 6 }, () => ({
+            id: generateId(),
+            type: 'N',
+            weight: 0,
+            reps: 30,
+            distance: 30,
+            completed: false,
+          }))
+        : [
+            {
+              id: generateId(),
+              type: 'N',
+              weight: resolvedTracking === 'weight_reps' ? 20 : 0,
+              reps:
+                resolvedTracking === 'timed_hold'
+                  ? 45
+                  : resolvedTracking === 'duration_distance'
+                    ? 20
+                    : 10,
+              distance: 0,
+              completed: false,
+            },
+          ];
+
     const newEntry = {
       id: generateId(),
       date: selectedDate,
@@ -495,17 +537,8 @@ export default function App() {
       exerciseName: exercise.name,
       muscleGroup: exercise.muscleGroup,
       equipment: inferEquipmentFromName(exercise.name, exercise.equipment),
-      trackingType: exercise.trackingType || 'weight_reps',
-      sets: [
-        {
-          id: generateId(),
-          type: 'N',
-          weight: exercise.trackingType === 'weight_reps' ? 20 : 0,
-          reps: 10,
-          distance: 0,
-          completed: false,
-        },
-      ],
+      trackingType: resolvedTracking,
+      sets: defaultSets,
       updatedAt: new Date().toISOString(),
     };
 
@@ -625,9 +658,22 @@ export default function App() {
     const matched = allExercises.find(
       (ex) => ex.name.toLowerCase() === name.toLowerCase()
     );
-    const tracking = item.trackingType || matched?.trackingType || 'weight_reps';
-    const setCount = Math.max(1, Math.min(10, Number(item.sets) || 3));
-    const repsCount = Math.max(1, Number(item.reps) || 10);
+    const tracking = inferTrackingType(
+      name,
+      item.trackingType || matched?.trackingType || 'weight_reps',
+      item
+    );
+    const setCount = Math.max(1, Math.min(15, Number(item.sets) || (tracking === 'hiit_interval' ? 6 : 3)));
+    const repsCount =
+      tracking === 'hiit_interval'
+        ? Math.max(5, Number(item.workSec ?? item.reps) || 30)
+        : tracking === 'timed_hold'
+          ? Math.max(5, Number(item.reps) || 45)
+          : Math.max(1, Number(item.reps) || 10);
+    const restSecVal =
+      tracking === 'hiit_interval'
+        ? Math.max(0, Number(item.restSec ?? item.distance) || 30)
+        : 0;
     const weightVal = tracking === 'weight_reps' ? Number(item.weight) || 20 : 0;
 
     return {
@@ -636,18 +682,21 @@ export default function App() {
       exerciseId:
         matched?.id || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       exerciseName: matched?.name || name,
-      muscleGroup: item.muscleGroup || matched?.muscleGroup || 'Chest',
+      muscleGroup: item.muscleGroup || matched?.muscleGroup || (tracking === 'hiit_interval' ? 'Cardio' : 'Chest'),
       equipment: inferEquipmentFromName(
         name,
         item.equipment || matched?.equipment
       ),
       trackingType: tracking,
+      ...(Array.isArray(item.formCues) && item.formCues.length > 0
+        ? { formCues: item.formCues }
+        : {}),
       sets: Array.from({ length: setCount }, () => ({
         id: generateId(),
         type: 'N',
         weight: weightVal,
         reps: repsCount,
-        distance: 0,
+        distance: restSecVal,
         completed: false,
       })),
       updatedAt: new Date().toISOString(),

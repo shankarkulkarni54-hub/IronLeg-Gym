@@ -20,7 +20,11 @@ import {
   findPreviousExerciseSession,
   generateId,
 } from '../utils/workoutMath';
-import { inferEquipmentFromName } from '../data/exercises';
+import {
+  inferEquipmentFromName,
+  inferTrackingType,
+} from '../data/exercises';
+import ExerciseDemoPanel from './ExerciseDemoPanel';
 
 const SET_TYPES = [
   { code: 'N', label: 'Normal', cls: 'bg-orange-500/15 text-orange-300 border-orange-500/35' },
@@ -72,15 +76,24 @@ export default function WorkoutEntryCard({
 }) {
   const [mode, setMode] = useState('sets');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
 
-  const firstSet = entry.sets[0] || { weight: 20, reps: 10, distance: 0 };
+  const tracking = inferTrackingType(entry.exerciseName, entry.trackingType);
+  const firstSet = entry.sets[0] || {
+    weight: 20,
+    reps: tracking === 'timed_hold' ? 45 : tracking === 'hiit_interval' ? 30 : 10,
+    distance: tracking === 'hiit_interval' ? 30 : 0,
+  };
   const [quickWeight, setQuickWeight] = useState(firstSet.weight ?? 20);
-  const [quickSets, setQuickSets] = useState(Math.max(1, entry.sets.length || 3));
-  const [quickReps, setQuickReps] = useState(firstSet.reps ?? 10);
-  const [quickDistance, setQuickDistance] = useState(firstSet.distance ?? 0);
+  const [quickSets, setQuickSets] = useState(Math.max(1, entry.sets.length || (tracking === 'hiit_interval' ? 6 : 3)));
+  const [quickReps, setQuickReps] = useState(
+    firstSet.reps ?? (tracking === 'timed_hold' ? 45 : tracking === 'hiit_interval' ? 30 : 10)
+  );
+  const [quickDistance, setQuickDistance] = useState(
+    firstSet.distance ?? (tracking === 'hiit_interval' ? 30 : 0)
+  );
 
   const prevSession = findPreviousExerciseSession(logsByDate, dateStr, entry.exerciseId);
-  const tracking = entry.trackingType || 'weight_reps';
   const volume = calcEntryVolume(entry);
   const best1RM = calcEntryBest1RM(entry);
   const maxWeight = calcEntryMaxWeight(entry);
@@ -111,7 +124,10 @@ export default function WorkoutEntryCard({
       type: 'N',
       weight: tracking === 'weight_reps' ? Number(quickWeight) || 0 : 0,
       reps: Number(quickReps) || 0,
-      distance: tracking === 'duration_distance' ? Number(quickDistance) || 0 : 0,
+      distance:
+        tracking === 'duration_distance' || tracking === 'hiit_interval'
+          ? Number(quickDistance) || 0
+          : 0,
       completed: true,
     }));
     onUpdateEntry({ ...entry, sets: newSets, updatedAt: new Date().toISOString() });
@@ -198,6 +214,16 @@ export default function WorkoutEntryCard({
         </button>
 
         <div className="flex items-center gap-1 shrink-0 pt-0.5">
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={() => onDeleteEntry(entry.id)}
+              className="w-9 h-9 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+              aria-label="Remove exercise"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsExpanded((v) => !v)}
@@ -210,16 +236,6 @@ export default function WorkoutEntryCard({
               }`}
             />
           </button>
-          {isExpanded && (
-            <button
-              type="button"
-              onClick={() => onDeleteEntry(entry.id)}
-              className="w-9 h-9 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
-              aria-label="Remove exercise"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
         </div>
       </div>
 
@@ -236,11 +252,33 @@ export default function WorkoutEntryCard({
         </div>
 
         <div className="font-mono-nums text-[11px] font-bold text-[#F5F5F7] shrink-0 whitespace-nowrap">
-          {entry.sets.length} sets
-          {tracking === 'weight_reps' && maxWeight > 0 ? ` • ${maxWeight}kg` : ''}
-          {tracking === 'weight_reps' && volume > 0
-            ? ` • ${Math.round(volume).toLocaleString()} kg`
-            : ''}
+          {tracking === 'hiit_interval' ? (
+            <>
+              {entry.sets.length} {entry.sets.length === 1 ? 'round' : 'rounds'}
+              {entry.sets[0]
+                ? ` • ${Number(entry.sets[0].reps) || 30}s / ${Number(entry.sets[0].distance) || 30}s`
+                : ''}
+            </>
+          ) : tracking === 'timed_hold' ? (
+            <>
+              {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'}
+              {entry.sets[0]?.reps ? ` • ${entry.sets[0].reps}s` : ''}
+            </>
+          ) : tracking === 'duration_distance' ? (
+            <>
+              {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'}
+              {entry.sets[0]?.reps ? ` • ${entry.sets[0].reps} min` : ''}
+              {entry.sets[0]?.distance ? ` • ${entry.sets[0].distance} km` : ''}
+            </>
+          ) : (
+            <>
+              {entry.sets.length} sets
+              {tracking === 'weight_reps' && maxWeight > 0 ? ` • ${maxWeight}kg` : ''}
+              {tracking === 'weight_reps' && volume > 0
+                ? ` • ${Math.round(volume).toLocaleString()} kg`
+                : ''}
+            </>
+          )}
         </div>
       </button>
 
@@ -275,18 +313,49 @@ export default function WorkoutEntryCard({
               </button>
             </div>
 
-            {prevSession && (
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleCopyLast}
-                className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#090A0D] border border-white/10 text-[11px] font-bold text-orange-300 hover:border-orange-500/40 cursor-pointer active:scale-95 transition-transform"
-                title={`Copy sets from ${prevSession.date}`}
+                onClick={() => setShowHowTo((v) => !v)}
+                aria-expanded={showHowTo}
+                className={`flex items-center gap-1 px-2.5 h-8 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                  showHowTo
+                    ? 'bg-[#181B23] border-orange-500/45 text-[#F97316]'
+                    : 'bg-[#090A0D] border-white/10 text-[#949BA8] hover:text-[#F5F5F7]'
+                }`}
               >
-                <Copy className="w-3.5 h-3.5" />
-                Copy Last
+                How-to
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ease-athletic ${
+                    showHowTo ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
-            )}
+              {prevSession && (
+                <button
+                  type="button"
+                  onClick={handleCopyLast}
+                  className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#090A0D] border border-white/10 text-[11px] font-bold text-orange-300 hover:border-orange-500/40 cursor-pointer active:scale-95 transition-transform"
+                  title={`Copy sets from ${prevSession.date}`}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Last
+                </button>
+              )}
+            </div>
           </div>
+
+          {showHowTo && (
+            <ExerciseDemoPanel
+              exercise={{
+                name: entry.exerciseName,
+                muscleGroup: entry.muscleGroup,
+                equipment: equipmentLabel,
+                trackingType: tracking,
+                formCues: entry.formCues || [],
+              }}
+            />
+          )}
 
           {mode === 'quick' ? (
             <div className="bg-[#090A0D] border border-white/10 rounded-xl p-3 space-y-3">
@@ -306,7 +375,7 @@ export default function WorkoutEntryCard({
                   </div>
                 )}
 
-                {tracking !== 'duration_distance' ? (
+                {tracking !== 'duration_distance' && tracking !== 'hiit_interval' ? (
                   <>
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
@@ -323,13 +392,54 @@ export default function WorkoutEntryCard({
                     </div>
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
-                        Reps
+                        {tracking === 'timed_hold' ? 'Hold (sec)' : 'Reps'}
                       </label>
                       <input
                         type="number"
                         min="1"
                         value={quickReps}
                         onChange={(e) => setQuickReps(e.target.value)}
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
+                      />
+                    </div>
+                  </>
+                ) : tracking === 'hiit_interval' ? (
+                  <>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
+                        Work (sec)
+                      </label>
+                      <input
+                        type="number"
+                        min="5"
+                        step="5"
+                        value={quickReps}
+                        onChange={(e) => setQuickReps(e.target.value)}
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
+                        Rest (sec)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="5"
+                        value={quickDistance}
+                        onChange={(e) => setQuickDistance(e.target.value)}
+                        className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#949BA8] mb-1">
+                        Rounds
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={quickSets}
+                        onChange={(e) => setQuickSets(e.target.value)}
                         className="w-full h-11 px-2 rounded-xl bg-[#14171F] border border-white/10 text-center text-sm font-bold font-mono-nums text-[#F5F5F7] focus:outline-none focus:border-[#F97316]"
                       />
                     </div>
@@ -385,13 +495,19 @@ export default function WorkoutEntryCard({
                   ? `Apply ${quickWeight} kg × ${quickSets} × ${quickReps}`
                   : tracking === 'reps_only'
                     ? `Apply ${quickSets} sets × ${quickReps} reps`
-                    : `Apply ${quickReps} min • ${quickDistance} km`}
+                    : tracking === 'timed_hold'
+                      ? `Apply ${quickSets} sets × ${quickReps}s hold`
+                      : tracking === 'hiit_interval'
+                        ? `Apply ${quickReps}s / ${quickDistance}s × ${quickSets} rounds`
+                        : `Apply ${quickReps} min • ${quickDistance} km`}
               </button>
             </div>
           ) : (
             <div className="space-y-1.5">
               <div className="grid grid-cols-12 gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wider text-[#949BA8]">
-                <div className="col-span-2 text-center">Set</div>
+                <div className="col-span-2 text-center">
+                  {tracking === 'hiit_interval' ? 'Round' : 'Set'}
+                </div>
                 {tracking === 'weight_reps' && (
                   <>
                     <div className="col-span-5 text-center">kg</div>
@@ -401,10 +517,19 @@ export default function WorkoutEntryCard({
                 {tracking === 'reps_only' && (
                   <div className="col-span-9 text-center">Reps</div>
                 )}
+                {tracking === 'timed_hold' && (
+                  <div className="col-span-9 text-center">Sec</div>
+                )}
                 {tracking === 'duration_distance' && (
                   <>
                     <div className="col-span-5 text-center">Min</div>
                     <div className="col-span-4 text-center">km</div>
+                  </>
+                )}
+                {tracking === 'hiit_interval' && (
+                  <>
+                    <div className="col-span-5 text-center">Work (sec)</div>
+                    <div className="col-span-4 text-center">Rest (sec)</div>
                   </>
                 )}
                 <div className="col-span-1" />
@@ -458,7 +583,7 @@ export default function WorkoutEntryCard({
                       </>
                     )}
 
-                    {tracking === 'reps_only' && (
+                    {(tracking === 'reps_only' || tracking === 'timed_hold') && (
                       <div className="col-span-9">
                         <input
                           type="number"
@@ -473,12 +598,12 @@ export default function WorkoutEntryCard({
                       </div>
                     )}
 
-                    {tracking === 'duration_distance' && (
+                    {(tracking === 'duration_distance' || tracking === 'hiit_interval') && (
                       <>
                         <div className="col-span-5">
                           <input
                             type="number"
-                            step="0.5"
+                            step={tracking === 'hiit_interval' ? '5' : '0.5'}
                             value={s.reps}
                             onChange={(e) =>
                               updateSet(s.id, {
@@ -491,7 +616,7 @@ export default function WorkoutEntryCard({
                         <div className="col-span-4">
                           <input
                             type="number"
-                            step="0.1"
+                            step={tracking === 'hiit_interval' ? '5' : '0.1'}
                             value={s.distance ?? 0}
                             onChange={(e) =>
                               updateSet(s.id, {
@@ -524,7 +649,7 @@ export default function WorkoutEntryCard({
                 className="w-full h-11 rounded-full bg-[#090A0D] border border-dashed border-white/15 hover:border-[#F97316]/60 text-xs font-bold text-[#949BA8] hover:text-orange-300 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.99] transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                Add Set
+                {tracking === 'hiit_interval' ? 'Add Round' : 'Add Set'}
               </button>
             </div>
           )}

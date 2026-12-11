@@ -4,7 +4,7 @@ import { addDays, parseDateKey, toDateKey } from '../utils/workoutMath';
 const GEMINI_KEY_STORAGE = 'ironleg_gemini_api_key_v1';
 const GROQ_KEY_STORAGE = 'ironleg_groq_api_key_v1';
 const OPENROUTER_KEY_STORAGE = 'ironleg_openrouter_api_key_v1';
-const HYDROGEN_TIMEOUT_MS = 30000;
+const HYDROGEN_TIMEOUT_MS = 20000;
 const FALLBACK_TIMEOUT_MS = 12000;
 const GEMINI_MODELS = [
   'gemini-4-hydrogen',
@@ -12,7 +12,7 @@ const GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
 ];
 
-const TRACKED_MUSCLES = [
+export const MAJOR_LIFTING_MUSCLES = [
   'Chest',
   'Back',
   'Shoulders',
@@ -20,6 +20,10 @@ const TRACKED_MUSCLES = [
   'Hamstrings',
   'Biceps',
   'Triceps',
+];
+
+const TRACKED_MUSCLES = [
+  ...MAJOR_LIFTING_MUSCLES,
   'Calves',
   'Core',
 ];
@@ -194,6 +198,60 @@ ${normalizedConstraints ? `AI Interpreted Precautions:\n${normalizedConstraints}
 You MUST strictly avoid any exercise that violates these precautions (e.g., avoid heavy axial spinal loading or Valsalva straining if noted) and favor safer supported alternatives (e.g., chest-supported rows, machines, unilateral/seated work).`
     : 'No active medical or injury constraints logged.';
 
+  const isFullHIIT = Boolean(payload.isAllMajorMusclesRecovering);
+  const hiitBlockCount = Math.min(4, Math.max(3, exerciseCount));
+
+  if (isFullHIIT) {
+    return `You are an expert strength & conditioning coach for the IronLeg gym app.
+ALL major lifting muscle groups (Chest, Back, Shoulders, Quads, Hamstrings, Biceps, Triceps) were trained within the last 48-72 hours and are still recovering.
+AUTOMATICALLY switch today's plan to a FULL HIIT CONDITIONING SESSION with ${hiitBlockCount} structured interval blocks totaling ~15-20 minutes (active recovery).
+In "rationale", clearly explain that all major lifting muscles are still recovering from recent sessions, so today is an active-recovery HIIT conditioning day.
+
+${safetyBlock}
+
+HIIT & SAFETY RULES (MANDATORY):
+1. Return ${hiitBlockCount} structured interval blocks (such as Incline Treadmill Intervals, Air Bike Sprints, Stationary Bike Intervals, Rowing Ergometer Intervals, Battle Rope Intervals, or Elliptical Intervals).
+2. If ANY back, disc, knee, or post-surgical precautions are active in INTEL above, STRICTLY avoid high-impact spinal-jarring, heavy axial-loading, or Valsalva-heavy moves (NO burpees, NO box jumps, NO jump squats, NO kettlebell swings, NO heavy thrusters). Stick strictly to low-impact, spine-friendly options.
+3. For each HIIT block, set "category": "HIIT", "type": "hiit", "muscleGroup": "Cardio", "trackingType": "hiit_interval", "sets" = number of rounds (e.g. 6), "workSec" = work seconds (e.g. 30), "restSec" = rest seconds (e.g. 30), "reps" = workSec, "weight": 0.
+4. Include a concise "progressionNote" summarizing the block duration (e.g., "6 rounds × 30s work / 30s rest (~6 min total) — low-impact zone 4 conditioning").
+
+Recovery readiness (last 14 days):
+${JSON.stringify(payload.recoverySummary || [])}
+
+Recent workout history (last 14 days):
+${JSON.stringify(payload.recentLogs || [])}
+
+Known exercises (custom + library):
+${JSON.stringify(payload.knownExercises || [])}
+
+Return ONLY valid JSON with this exact schema:
+{
+  "focusTitle": "Full HIIT Conditioning (Active Recovery)",
+  "rationale": "All major lifting muscles are still recovering from the last 48-72 hours, so today focuses on low-impact HIIT conditioning.",
+  "exercises": [
+    {
+      "name": "Incline Treadmill Intervals",
+      "category": "HIIT",
+      "type": "hiit",
+      "muscleGroup": "Cardio",
+      "equipment": "Machine",
+      "trackingType": "hiit_interval",
+      "sets": 6,
+      "workSec": 30,
+      "restSec": 30,
+      "reps": 30,
+      "weight": 0,
+      "progressionNote": "6 rounds × 30s work / 30s rest (~6 min total) — spine-friendly incline push.",
+      "formCues": [
+        "Setup: set 4-6% incline and tall upright posture.",
+        "Execution: brisk athletic stride for work interval; step to side rails or slow walk on rest.",
+        "Control: steady nasal/rhythmic breathing without straining."
+      ]
+    }
+  ]
+}`;
+  }
+
   return `You are an expert strength-training coach for the IronLeg gym app.
 Analyze the user's muscle recovery readiness, 30-day exercise history, and medical safety constraints below, then recommend today's workout with EXACTLY ${exerciseCount} top exercises targeting the freshest/most rested muscle groups.
 Prefer matching exercise names from their known exercise list when appropriate.
@@ -205,6 +263,7 @@ CONSERVATIVE 3-4 WEEK DOUBLE-PROGRESSION RULES (MANDATORY):
 2. Keep the SAME weight across sessions while building reps from 8 up to 10-12 reps across ALL sets.
 3. ONLY recommend a small weight bump (+2.5 kg on barbells/cables/machines, +1 to +2 kg on dumbbells) once the 30-day history shows at least 3-4 completed sessions at that weight with 10-12 reps completed on ALL sets. When bumping weight, reset target reps back to 8 reps.
 4. For every exercise, include a concise "progressionNote" stating why the weight stayed the same (e.g., "Session 2 of 4 at 10 kg — build to 3x12 before moving to 12.5 kg") or why it progressed.
+5. For isometric/core holds (such as Plank Hold, Side Plank, Hollow Hold, Dead Hang, Wall Sit), set "trackingType": "timed_hold" and set "reps" in SECONDS (e.g. 30 or 45), NEVER minutes and NEVER distance.
 
 Recovery readiness (last 14 days):
 ${JSON.stringify(payload.recoverySummary || [])}
@@ -227,7 +286,7 @@ Return ONLY valid JSON with this exact schema:
       "name": "Exercise Name",
       "muscleGroup": "Chest|Back|Shoulders|Biceps|Triceps|Quads|Hamstrings|Calves|Core|Cardio",
       "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
-      "trackingType": "weight_reps|reps_only|duration_distance",
+      "trackingType": "weight_reps|reps_only|timed_hold|duration_distance|hiit_interval",
       "sets": 3,
       "reps": 10,
       "weight": 40,

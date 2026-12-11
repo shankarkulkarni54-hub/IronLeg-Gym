@@ -9,7 +9,12 @@ import {
   Plus,
   ShieldCheck,
 } from 'lucide-react';
-import { callIronLegAI, computeMuscleRecovery } from '../lib/ai';
+import {
+  callIronLegAI,
+  computeMuscleRecovery,
+  MAJOR_LIFTING_MUSCLES,
+} from '../lib/ai';
+import { inferTrackingType } from '../data/exercises';
 import { addDays, toDateKey } from '../utils/workoutMath';
 import ExerciseDemoPanel from './ExerciseDemoPanel';
 
@@ -270,6 +275,14 @@ export default function AICoachCard({
     [recovery]
   );
 
+  const isAllMajorMusclesRecovering = useMemo(
+    () =>
+      MAJOR_LIFTING_MUSCLES.every(
+        (m) => recovery.find((r) => r.muscle === m)?.status !== 'ready'
+      ),
+    [recovery]
+  );
+
   const handleGenerate = async () => {
     setLoading(true);
     setError('');
@@ -306,6 +319,7 @@ export default function AICoachCard({
       const res = await callIronLegAI({
         action: 'coach',
         exerciseCount,
+        isAllMajorMusclesRecovering,
         recoverySummary: recovery,
         thirtyDaySummary,
         recentLogs,
@@ -347,9 +361,9 @@ export default function AICoachCard({
               Today’s suggestion
             </h3>
             <p className="text-xs text-[#949BA8] mt-1 truncate">
-              {readyMuscles.length > 0
+              {readyMuscles.length > 0 && !isAllMajorMusclesRecovering
                 ? `Rested: ${readyMuscles.slice(0, 4).join(', ')}`
-                : 'All muscle groups trained recently'}
+                : 'All major muscles recovering — HIIT ready'}
             </p>
             {activeIntel.hasActive && (
               <span className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-medium">
@@ -481,15 +495,41 @@ export default function AICoachCard({
                       aria-expanded={isOpen}
                       className="min-w-0 w-full text-left cursor-pointer active:scale-[0.99] transition-transform"
                     >
-                      <div className="text-xs font-bold text-[#F5F5F7] leading-snug">
-                        {ex.name}
+                      <div className="text-xs font-bold text-[#F5F5F7] leading-snug flex items-center gap-1.5 flex-wrap">
+                        <span>{ex.name}</span>
+                        {(ex.category === 'HIIT' || ex.type === 'hiit' || ex.trackingType === 'hiit_interval') && (
+                          <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-[#F97316] text-[9px] font-bold uppercase tracking-wider">
+                            HIIT
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap text-[10px] text-[#949BA8] mt-0.5">
                         <span>{ex.muscleGroup} • {ex.equipment}</span>
-                        <span className="font-mono-nums font-bold text-[#F97316]">
-                          • {ex.sets || 3}×{ex.reps || 10}
-                          {ex.trackingType !== 'reps_only' && ex.weight ? ` @ ${ex.weight}kg` : ''}
-                        </span>
+                        {(() => {
+                          const t = inferTrackingType(ex.name, ex.trackingType, ex);
+                          if (t === 'hiit_interval') {
+                            const work = ex.workSec ?? ex.reps ?? 30;
+                            const rest = ex.restSec ?? ex.distance ?? 30;
+                            return (
+                              <span className="font-mono-nums font-bold text-[#F97316]">
+                                • {ex.sets || 6} rounds • {work}s / {rest}s
+                              </span>
+                            );
+                          }
+                          if (t === 'timed_hold') {
+                            return (
+                              <span className="font-mono-nums font-bold text-[#F97316]">
+                                • {ex.sets || 3}×{ex.reps || 45}s hold
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="font-mono-nums font-bold text-[#F97316]">
+                              • {ex.sets || 3}×{ex.reps || 10}
+                              {t !== 'reps_only' && ex.weight ? ` @ ${ex.weight}kg` : ''}
+                            </span>
+                          );
+                        })()}
                       </div>
                       {ex.progressionNote && (
                         <p className="text-[10px] text-[#949BA8]/90 mt-1 leading-snug">
