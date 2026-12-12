@@ -71,7 +71,7 @@ Return ONLY valid JSON with this exact schema:
   "exercises": [
     {
       "name": "Exercise Name",
-      "muscleGroup": "Chest|Back|Shoulders|Biceps|Triceps|Quads|Hamstrings|Calves|Core|Cardio",
+      "muscleGroup": "Chest|Back|Shoulders|Traps|Biceps|Triceps|Forearms|Quads|Hamstrings|Glutes|Calves|Core|Cardio",
       "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
       "trackingType": "weight_reps|reps_only|duration_distance",
       "sets": 3,

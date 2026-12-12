@@ -165,9 +165,18 @@ export function getBackSubPartsHit(entries = []) {
     if (/deadlift|rdl|hyperextension|back extension|good morning|erector/.test(name)) {
       hit.add('Lower Back / Erectors');
     }
+    if (muscle === 'traps' || /shrug|trap|upright|face pull/.test(name)) {
+      hit.add('Traps');
+    }
+    if (muscle === 'glutes' || /glute|hip thrust|kickback|abduction|squat|deadlift|rdl|lunge/.test(name)) {
+      hit.add('Glutes');
+    }
+    if (muscle === 'forearms' || /wrist curl|reverse curl|farmer|hammer curl|dead hang/.test(name)) {
+      hit.add('Forearms');
+    }
   }
 
-  const order = ['Lats', 'Upper / Mid Back', 'Rear Delts', 'Lower Back / Erectors'];
+  const order = ['Lats', 'Upper / Mid Back', 'Traps', 'Rear Delts', 'Lower Back / Erectors', 'Glutes', 'Forearms'];
   return order.filter((part) => hit.has(part));
 }
 
@@ -214,6 +223,10 @@ export function getFrontSubPartsHit(entries = []) {
       } else {
         hit.add('Abs');
       }
+    }
+    // Forearms secondary/direct hit
+    if (muscle === 'forearms' || /wrist curl|reverse curl|farmer|hammer curl|dead hang/.test(name)) {
+      hit.add('Forearms');
     }
   }
 

@@ -23,7 +23,16 @@ export const MAJOR_LIFTING_MUSCLES = [
 ];
 
 const TRACKED_MUSCLES = [
-  ...MAJOR_LIFTING_MUSCLES,
+  'Chest',
+  'Back',
+  'Shoulders',
+  'Traps',
+  'Biceps',
+  'Triceps',
+  'Forearms',
+  'Quads',
+  'Hamstrings',
+  'Glutes',
   'Calves',
   'Core',
 ];
@@ -173,30 +182,39 @@ export function fileToBase64(file) {
   });
 }
 
-function buildCoachPrompt(payload) {
-  const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
-  const intel = payload.healthIntel || {};
-  const activeNotes = Array.isArray(intel.notes) ? intel.notes : [];
-  const constraintsText = String(intel.constraintsText || '').trim();
-  const normalizedConstraints = String(intel.normalizedConstraints || '').trim();
+function buildSafetyBlock(intel = {}) {
+  const activeNotes = Array.isArray(intel?.notes)
+    ? intel.notes.filter((n) => n?.active !== false)
+    : [];
+  const constraintsText = String(intel?.constraintsText || '').trim();
+  const normalizedConstraints = String(intel?.normalizedConstraints || '').trim();
   const hasSafetyIntel =
     activeNotes.length > 0 || Boolean(constraintsText) || Boolean(normalizedConstraints);
 
-  const safetyBlock = hasSafetyIntel
-    ? `STRICT MEDICAL & INJURY SAFETY CONSTRAINTS (MANDATORY — NEVER VIOLATE):
+  if (!hasSafetyIntel) {
+    return 'No active medical or injury constraints logged.';
+  }
+
+  return `STRICT MEDICAL & INJURY SAFETY CONSTRAINTS (MANDATORY — NEVER VIOLATE):
 FAULT-TOLERANT INTERPRETATION: The user's notes below may contain typos, shorthand, or casual phrasing (e.g., "vericoceltmay", "disc bulge", "back pain", "knee issue", "3 months back"). Infer intent generously, NEVER require exact medical spelling to enforce a precaution, and always err on the side of caution for post-surgical recovery and spinal/joint protection.
 ${activeNotes
   .map(
     (n) =>
-      `- Raw Note: "${n.title}${n.timeframe ? ` (${n.timeframe})` : ''}: ${n.detail}"${
-        n.aiRule ? `\n  AI Interpreted Rule: ${n.aiRule}` : ''
+      `- Raw Note: "${n.title || 'Condition'}${n.timeframe ? ` (${n.timeframe})` : ''}: ${n.detail || n.normalizedRule || ''}"${
+        n.aiRule || n.normalizedRule
+          ? `\n  AI Interpreted Rule: ${n.aiRule || n.normalizedRule}`
+          : ''
       }`
   )
   .join('\n')}
 ${constraintsText ? `User Precautions & Guidelines (Raw):\n${constraintsText}` : ''}
 ${normalizedConstraints ? `AI Interpreted Precautions:\n${normalizedConstraints}` : ''}
-You MUST strictly avoid any exercise that violates these precautions (e.g., avoid heavy axial spinal loading or Valsalva straining if noted) and favor safer supported alternatives (e.g., chest-supported rows, machines, unilateral/seated work).`
-    : 'No active medical or injury constraints logged.';
+You MUST strictly avoid any exercise that violates these precautions—specifically avoiding heavy spinal axial loading (heavy barbell back squats, conventional deadlifts, heavy barbell shrugs) or Valsalva-heavy straining when back/disc or post-surgical precautions are active—and prefer controlled machine, cable, seated/chest-supported dumbbell, or bodyweight movements.`;
+}
+
+function buildCoachPrompt(payload) {
+  const exerciseCount = Math.max(1, Math.min(12, Number(payload.exerciseCount) || 5));
+  const safetyBlock = buildSafetyBlock(payload.healthIntel || {});
 
   const isFullHIIT = Boolean(payload.isAllMajorMusclesRecovering);
   const hiitBlockCount = Math.min(4, Math.max(3, exerciseCount));
@@ -284,7 +302,7 @@ Return ONLY valid JSON with this exact schema:
   "exercises": [
     {
       "name": "Exercise Name",
-      "muscleGroup": "Chest|Back|Shoulders|Biceps|Triceps|Quads|Hamstrings|Calves|Core|Cardio",
+      "muscleGroup": "Chest|Back|Shoulders|Traps|Biceps|Triceps|Forearms|Quads|Hamstrings|Glutes|Calves|Core|Cardio",
       "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
       "trackingType": "weight_reps|reps_only|timed_hold|duration_distance|hiit_interval",
       "sets": 3,
@@ -303,23 +321,7 @@ Return ONLY valid JSON with this exact schema:
 
 function buildSwapExercisePrompt(payload) {
   const ex = payload.exercise || {};
-  const safety = payload.safetyRules || {};
-  const safetyLines = [];
-  if (safety.constraintsText) {
-    safetyLines.push(`General precautions: "${safety.constraintsText}"`);
-  }
-  for (const note of safety.notes || []) {
-    if (note?.active === false) continue;
-    const rule = note.normalizedRule || note.detail || note.title;
-    if (rule) {
-      safetyLines.push(
-        `- ${note.title || 'Condition'}${note.timeframe ? ` (${note.timeframe})` : ''}: ${rule}`
-      );
-    }
-  }
-  const safetyBlock = safetyLines.length
-    ? `ACTIVE MEDICAL / INJURY SAFETY RULES (MUST OBEY):\n${safetyLines.join('\n')}`
-    : 'No active medical or injury constraints logged.';
+  const safetyBlock = buildSafetyBlock(payload.safetyRules || {});
 
   return `You are an expert strength-training coach for the IronLeg gym app.
 The user does NOT have access to "${ex.name || 'this exercise'}" (${ex.equipment || 'equipment'}) at their gym today.
@@ -354,7 +356,7 @@ Return ONLY valid JSON with this exact schema:
     "name": "Alternative Exercise Name",
     "muscleGroup": "${ex.muscleGroup || 'Chest'}",
     "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
-    "trackingType": "weight_reps|reps_only|duration_distance",
+    "trackingType": "weight_reps|reps_only|timed_hold|duration_distance|hiit_interval",
     "sets": ${Number(ex.sets) || 3},
     "reps": ${Number(ex.reps) || 10},
     "weight": ${Number(ex.weight) || 20},
@@ -444,7 +446,7 @@ Return ONLY valid JSON with this exact schema:
 {
   "exerciseName": "Best exercise name",
   "matchedExistingName": "Exact matching name from existing list or null",
-  "muscleGroup": "Chest|Back|Shoulders|Biceps|Triceps|Quads|Hamstrings|Calves|Core|Cardio",
+  "muscleGroup": "Chest|Back|Shoulders|Traps|Biceps|Triceps|Forearms|Quads|Hamstrings|Glutes|Calves|Core|Cardio",
   "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
   "trackingType": "weight_reps|reps_only|duration_distance",
   "alternatives": ["Alternative Name 1", "Alternative Name 2"],

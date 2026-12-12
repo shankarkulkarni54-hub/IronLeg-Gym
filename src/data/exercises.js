@@ -2,10 +2,13 @@ export const MUSCLE_GROUPS = [
   'Chest',
   'Back',
   'Shoulders',
+  'Traps',
   'Biceps',
   'Triceps',
+  'Forearms',
   'Quads',
   'Hamstrings',
+  'Glutes',
   'Calves',
   'Core',
   'Cardio',
@@ -98,6 +101,12 @@ export const DEFAULT_EXERCISES = [
   { id: 'reverse-pec-deck', name: 'Reverse Pec Deck', muscleGroup: 'Shoulders', equipment: 'Machine', trackingType: 'weight_reps' },
   { id: 'shoulder-press-machine', name: 'Shoulder Press Machine', muscleGroup: 'Shoulders', equipment: 'Machine', trackingType: 'weight_reps' },
 
+  // Traps (4)
+  { id: 'dumbbell-shrug', name: 'Dumbbell Shrug', muscleGroup: 'Traps', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'machine-shrug', name: 'Machine Shrug', muscleGroup: 'Traps', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'upright-cable-row', name: 'Upright Cable Row', muscleGroup: 'Traps', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'chest-supported-trap-row', name: 'Chest-Supported Upper-Trap Row', muscleGroup: 'Traps', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+
   // Biceps (6)
   { id: 'barbell-bicep-curl', name: 'Barbell Bicep Curl', muscleGroup: 'Biceps', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 'ez-bar-preacher-curl', name: 'EZ-Bar Preacher Curl', muscleGroup: 'Biceps', equipment: 'Barbell', trackingType: 'weight_reps' },
@@ -115,6 +124,12 @@ export const DEFAULT_EXERCISES = [
   { id: 'overhead-cable-extension', name: 'Overhead Cable Tricep Extension', muscleGroup: 'Triceps', equipment: 'Cable', trackingType: 'weight_reps' },
   { id: 'tricep-dips', name: 'Parallel Bar Dips', muscleGroup: 'Triceps', equipment: 'Bodyweight', trackingType: 'reps_only' },
 
+  // Forearms (4)
+  { id: 'dumbbell-wrist-curl', name: 'Dumbbell Wrist Curl', muscleGroup: 'Forearms', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'reverse-barbell-curl', name: 'Reverse Barbell Curl', muscleGroup: 'Forearms', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'reverse-wrist-curl', name: 'Reverse Dumbbell Wrist Curl', muscleGroup: 'Forearms', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+  { id: 'farmer-carry', name: 'Dumbbell Farmer Carry', muscleGroup: 'Forearms', equipment: 'Dumbbell', trackingType: 'weight_reps' },
+
   // Quads (7)
   { id: 'barbell-back-squat', name: 'Barbell Back Squat', muscleGroup: 'Quads', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 'barbell-front-squat', name: 'Barbell Front Squat', muscleGroup: 'Quads', equipment: 'Barbell', trackingType: 'weight_reps' },
@@ -125,13 +140,19 @@ export const DEFAULT_EXERCISES = [
   { id: 'hack-squat', name: 'Hack Squat Machine', muscleGroup: 'Quads', equipment: 'Machine', trackingType: 'weight_reps' },
   { id: 'leg-extension', name: 'Leg Extension Machine', muscleGroup: 'Quads', equipment: 'Machine', trackingType: 'weight_reps' },
 
-  // Hamstrings (6)
+  // Hamstrings (5)
   { id: 'romanian-deadlift', name: 'Romanian Deadlift (RDL)', muscleGroup: 'Hamstrings', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 'sumo-deadlift', name: 'Sumo Deadlift', muscleGroup: 'Hamstrings', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 'dumbbell-rdl', name: 'Dumbbell Romanian Deadlift', muscleGroup: 'Hamstrings', equipment: 'Dumbbell', trackingType: 'weight_reps' },
-  { id: 'hip-thrust', name: 'Barbell Hip Thrust', muscleGroup: 'Hamstrings', equipment: 'Barbell', trackingType: 'weight_reps' },
   { id: 'lying-leg-curl', name: 'Lying Leg Curl Machine', muscleGroup: 'Hamstrings', equipment: 'Machine', trackingType: 'weight_reps' },
   { id: 'seated-leg-curl', name: 'Seated Leg Curl Machine', muscleGroup: 'Hamstrings', equipment: 'Machine', trackingType: 'weight_reps' },
+
+  // Glutes (5)
+  { id: 'hip-thrust', name: 'Barbell Hip Thrust', muscleGroup: 'Glutes', equipment: 'Barbell', trackingType: 'weight_reps' },
+  { id: 'glute-bridge', name: 'Glute Bridge', muscleGroup: 'Glutes', equipment: 'Bodyweight', trackingType: 'reps_only' },
+  { id: 'cable-glute-kickback', name: 'Cable Glute Kickback', muscleGroup: 'Glutes', equipment: 'Cable', trackingType: 'weight_reps' },
+  { id: 'machine-glute-extension', name: 'Machine Glute Extension', muscleGroup: 'Glutes', equipment: 'Machine', trackingType: 'weight_reps' },
+  { id: 'hip-abduction-machine', name: 'Hip Abduction Machine', muscleGroup: 'Glutes', equipment: 'Machine', trackingType: 'weight_reps' },
 
   // Calves (4)
   { id: 'standing-calf-raise', name: 'Standing Calf Raise Machine', muscleGroup: 'Calves', equipment: 'Machine', trackingType: 'weight_reps' },

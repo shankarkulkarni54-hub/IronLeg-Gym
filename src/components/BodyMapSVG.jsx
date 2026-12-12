@@ -158,13 +158,26 @@ export default function BodyMapSVG({
     if (id.startsWith('deltoid-rear-')) {
       return isTrained('Shoulders') || trainedBackSubParts.includes('Rear Delts');
     }
-    // Back
+    // Back & Traps
     if (id.startsWith('lats-')) return isBackPartTrained('Lats');
-    if (id.startsWith('traps-')) return isBackPartTrained('Upper / Mid Back');
+    if (id.startsWith('traps-')) {
+      return (
+        isTrained('Traps') ||
+        trainedBackSubParts.includes('Traps') ||
+        isBackPartTrained('Upper / Mid Back')
+      );
+    }
     if (id.startsWith('lower-back-')) return isBackPartTrained('Lower Back / Erectors');
-    // Arms
+    // Arms & Forearms
     if (id.startsWith('biceps-')) return isTrained('Biceps');
     if (id.startsWith('triceps-')) return isTrained('Triceps');
+    if (id.startsWith('forearm-')) {
+      return (
+        isTrained('Forearms') ||
+        trainedFrontSubParts.includes('Forearms') ||
+        trainedBackSubParts.includes('Forearms')
+      );
+    }
     // Core
     if (id.startsWith('abs-') || id.startsWith('serratus-')) {
       return isFrontPartTrained('Abs', 'Core', ['Abs', 'Obliques']);
@@ -172,9 +185,12 @@ export default function BodyMapSVG({
     if (id.startsWith('obliques-')) {
       return isFrontPartTrained('Obliques', 'Core', ['Abs', 'Obliques']);
     }
-    // Legs
+    // Legs & Glutes
     if (id.startsWith('quads-') || id.startsWith('adductors-')) return isTrained('Quads');
-    if (id.startsWith('hamstrings-') || id.startsWith('gluteus-')) return isTrained('Hamstrings');
+    if (id.startsWith('hamstrings-')) return isTrained('Hamstrings');
+    if (id.startsWith('gluteus-')) {
+      return isTrained('Glutes') || trainedBackSubParts.includes('Glutes');
+    }
     if (id.startsWith('calves-')) return isTrained('Calves');
     return false;
   };
@@ -182,12 +198,15 @@ export default function BodyMapSVG({
   const getMuscleGroupForPath = (id) => {
     if (id.startsWith('chest-')) return 'Chest';
     if (id.startsWith('shoulder-') || id.startsWith('deltoid-rear-')) return 'Shoulders';
-    if (id.startsWith('lats-') || id.startsWith('traps-') || id.startsWith('lower-back-')) return 'Back';
+    if (id.startsWith('traps-')) return 'Traps';
+    if (id.startsWith('lats-') || id.startsWith('lower-back-')) return 'Back';
     if (id.startsWith('biceps-')) return 'Biceps';
     if (id.startsWith('triceps-')) return 'Triceps';
+    if (id.startsWith('forearm-')) return 'Forearms';
     if (id.startsWith('abs-') || id.startsWith('obliques-') || id.startsWith('serratus-')) return 'Core';
     if (id.startsWith('quads-') || id.startsWith('adductors-')) return 'Quads';
-    if (id.startsWith('hamstrings-') || id.startsWith('gluteus-')) return 'Hamstrings';
+    if (id.startsWith('hamstrings-')) return 'Hamstrings';
+    if (id.startsWith('gluteus-')) return 'Glutes';
     if (id.startsWith('calves-')) return 'Calves';
     return null;
   };
