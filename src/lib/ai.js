@@ -276,6 +276,10 @@ Prefer matching exercise names from their known exercise list when appropriate.
 
 ${safetyBlock}
 
+MUSCLE PRIORITIZATION & ROUND-ROBIN BALANCING (MANDATORY):
+1. PRIMARY COMPOUND MUSCLES FIRST (Chest, Back, Shoulders, Quads, Hamstrings, Glutes): Dedicate the majority of slots (first ${Math.max(2, exerciseCount - 2)}-${Math.max(2, exerciseCount - 1)} lifts) to the most rested/overdue primary muscles (highest "daysSince" or null), grouped cohesively (e.g., Push, Pull, or Lower).
+2. ROUND-ROBIN ACCESSORIES (Biceps, Triceps, Traps, Forearms, Calves, Core): Use the remaining 1-2 slots to rotate through the most overdue rested accessory muscles (highest "daysSince" or null) that pair naturally with today's primary lifts, so small muscles are trained evenly over the week without crowding out main lifts.
+
 CONSERVATIVE 3-4 WEEK DOUBLE-PROGRESSION RULES (MANDATORY):
 1. NEVER increase weight immediately after only 1 or 2 sessions at a given load.
 2. Keep the SAME weight across sessions while building reps from 8 up to 10-12 reps across ALL sets.

@@ -110,6 +110,7 @@ export default function AICoachCard({
   const [plan, setPlan] = useState(() => loadStoredCoachPlan());
   const [exerciseCount, setExerciseCount] = useState(5);
   const [expandedCards, setExpandedCards] = useState({});
+  const [expandedRecoveryGroup, setExpandedRecoveryGroup] = useState(null); // null | 'upper' | 'lower'
 
   useEffect(() => {
     saveStoredCoachPlan(plan);
@@ -270,10 +271,20 @@ export default function AICoachCard({
     [recovery]
   );
 
-  const recentMuscles = useMemo(
-    () => recovery.filter((r) => r.status !== 'ready'),
-    [recovery]
-  );
+  const recoveryGroups = useMemo(() => {
+    const upperList = ['Chest', 'Back', 'Shoulders', 'Traps', 'Biceps', 'Triceps', 'Forearms'];
+    const lowerList = ['Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core'];
+    const byName = new Map(recovery.map((r) => [r.muscle, r]));
+    const buildGroup = (id, label, names) => {
+      const items = names.map((n) => byName.get(n) || { muscle: n, status: 'ready', daysSince: null });
+      const readyCount = items.filter((i) => i.status === 'ready').length;
+      return { id, label, items, readyCount, total: items.length };
+    };
+    return [
+      buildGroup('upper', 'Upper', upperList),
+      buildGroup('lower', 'Lower & Core', lowerList),
+    ];
+  }, [recovery]);
 
   const isAllMajorMusclesRecovering = useMemo(
     () =>
@@ -422,24 +433,79 @@ export default function AICoachCard({
         </div>
       </div>
 
-      {/* Recovery Readiness Pills */}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        {readyMuscles.map((m) => (
-          <span
-            key={m}
-            className="px-2.5 py-1 rounded-lg bg-[#181B23] border border-emerald-500/25 text-emerald-300 text-[11px] font-medium shrink-0"
-          >
-            {m} • Ready
-          </span>
-        ))}
-        {recentMuscles.map((r) => (
-          <span
-            key={r.muscle}
-            className="px-2.5 py-1 rounded-lg bg-[#090A0D] border border-white/[0.08] text-[#949BA8] text-[11px] font-normal shrink-0"
-          >
-            {r.muscle} • {r.daysSince === 0 ? 'Today' : `${r.daysSince}d ago`}
-          </span>
-        ))}
+      {/* Grouped Recovery Readiness (Upper / Lower & Core) */}
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          {recoveryGroups.map((group) => {
+            const isOpen = expandedRecoveryGroup === group.id;
+            const allReady = group.readyCount === group.total;
+            const noneReady = group.readyCount === 0;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                onClick={() =>
+                  setExpandedRecoveryGroup((prev) => (prev === group.id ? null : group.id))
+                }
+                aria-expanded={isOpen}
+                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-1.5 text-left cursor-pointer active:scale-[0.98] transition-colors ${
+                  isOpen
+                    ? 'bg-[#181B23] border-[#F97316]/45 text-[#F5F5F7]'
+                    : allReady
+                      ? 'bg-[#181B23] border-emerald-500/25 text-emerald-300'
+                      : noneReady
+                        ? 'bg-[#090A0D] border-white/[0.08] text-[#949BA8]'
+                        : 'bg-[#181B23] border-white/[0.10] text-[#F5F5F7]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold leading-tight truncate">
+                    {group.label}
+                  </div>
+                  <div
+                    className={`text-[10px] font-mono-nums mt-0.5 ${
+                      allReady
+                        ? 'text-emerald-300'
+                        : noneReady
+                          ? 'text-[#949BA8]'
+                          : 'text-[#949BA8]'
+                    }`}
+                  >
+                    {group.readyCount}/{group.total} ready
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ease-athletic ${
+                    isOpen ? 'rotate-180 text-[#F97316]' : 'text-[#949BA8]'
+                  }`}
+                  strokeWidth={1.75}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {expandedRecoveryGroup && (
+          <div className="animate-panel-enter flex items-center gap-1.5 flex-wrap p-2.5 rounded-xl bg-[#090A0D] border border-white/[0.07]">
+            {(recoveryGroups.find((g) => g.id === expandedRecoveryGroup)?.items || []).map((r) => (
+              <span
+                key={r.muscle}
+                className={`px-2 py-0.5 rounded-md border text-[11px] shrink-0 ${
+                  r.status === 'ready'
+                    ? 'bg-[#181B23] border-emerald-500/25 text-emerald-300 font-medium'
+                    : 'bg-[#12141A] border-white/[0.08] text-[#949BA8] font-normal'
+                }`}
+              >
+                {r.muscle} •{' '}
+                {r.status === 'ready'
+                  ? 'Ready'
+                  : r.daysSince === 0
+                    ? 'Today'
+                    : `${r.daysSince}d ago`}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {error && (
