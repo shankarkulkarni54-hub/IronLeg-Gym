@@ -12,10 +12,12 @@ import {
   Loader2,
   Sparkles,
   Trash2,
+  ChevronDown,
 } from 'lucide-react';
 import { MUSCLE_GROUPS, EQUIPMENT_TYPES, TRACKING_TYPES } from '../data/exercises';
 import { generateId } from '../utils/workoutMath';
 import { callIronLegAI, compressImageToBase64 } from '../lib/ai';
+import ExerciseDemoPanel from './ExerciseDemoPanel';
 
 const EQUIP_ICON = {
   Barbell: Dumbbell,
@@ -40,6 +42,7 @@ export default function ExercisePickerModal({
   const [muscleFilter, setMuscleFilter] = useState(initialMuscle || 'All');
   const [equipmentFilter, setEquipmentFilter] = useState('All');
   const [showCustomForm, setShowCustomForm] = useState(false);
+  const [expandedHowToId, setExpandedHowToId] = useState(null);
 
   const [customName, setCustomName] = useState('');
   const [customMuscle, setCustomMuscle] = useState(initialMuscle || 'Chest');
@@ -576,56 +579,78 @@ export default function ExercisePickerModal({
             ) : (
               filtered.map((ex) => {
                 const Icon = EQUIP_ICON[ex.equipment] || Dumbbell;
+                const isHowToOpen = expandedHowToId === ex.id;
                 return (
                   <div
                     key={ex.id}
-                    className="w-full p-3.5 surface-card rounded-2xl hover:border-orange-500/45 transition-all flex items-center justify-between gap-2.5"
+                    className={`w-full p-3.5 surface-card rounded-2xl transition-colors ${
+                      isHowToOpen ? 'border-orange-500/45' : ''
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onSelectExercise(ex)}
-                      className="flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer active:scale-[0.99] transition-transform"
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-[#F5F5F7] truncate">{ex.name}</span>
-                          {ex.isCustom && (
-                            <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold shrink-0">
-                              CUSTOM
-                            </span>
-                          )}
+                    <div className="flex items-center justify-between gap-2.5">
+                      <div className="flex-1 min-w-0 flex items-center gap-3 text-left">
+                        <div className="w-10 h-10 rounded-xl bg-[#181B23] border border-white/10 flex items-center justify-center text-[#F97316] shrink-0">
+                          <Icon className="w-4 h-4" />
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-[#949BA8]">
-                          <span className="text-orange-300 font-semibold">{ex.muscleGroup}</span>
-                          <span>•</span>
-                          <span>{ex.equipment}</span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-[#F5F5F7] truncate">{ex.name}</span>
+                            {ex.isCustom && (
+                              <span className="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold shrink-0">
+                                CUSTOM
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-xs text-[#949BA8]">
+                            <span className="text-orange-300 font-semibold">{ex.muscleGroup}</span>
+                            <span>•</span>
+                            <span>{ex.equipment}</span>
+                          </div>
                         </div>
                       </div>
-                    </button>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {ex.isCustom && onDeleteCustomExercise && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {ex.isCustom && onDeleteCustomExercise && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteCustomExercise(ex.id)}
+                            aria-label={`Delete custom exercise ${ex.name}`}
+                            title="Delete custom exercise"
+                            className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => onDeleteCustomExercise(ex.id)}
-                          aria-label={`Delete custom exercise ${ex.name}`}
-                          title="Delete custom exercise"
-                          className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 text-[#949BA8] hover:text-rose-400 hover:border-rose-500/40 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+                          onClick={() =>
+                            setExpandedHowToId((prev) => (prev === ex.id ? null : ex.id))
+                          }
+                          aria-expanded={isHowToOpen}
+                          aria-label={`How-to for ${ex.name}`}
+                          className={`h-9 inline-flex items-center gap-1 px-2.5 rounded-xl text-[11px] font-semibold border cursor-pointer active:scale-95 transition-colors ${
+                            isHowToOpen
+                              ? 'bg-[#181B23] border-orange-500/45 text-[#F97316]'
+                              : 'bg-[#090A0D] border-white/10 text-[#949BA8] hover:text-[#F5F5F7]'
+                          }`}
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <span>How-to</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform duration-200 ease-athletic ${
+                              isHowToOpen ? 'rotate-180' : ''
+                            }`}
+                          />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onSelectExercise(ex)}
-                        aria-label={`Add ${ex.name} to workout`}
-                        className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#F97316] hover:border-orange-500/45 cursor-pointer active:scale-95 transition-colors"
-                      >
-                        <Plus className="w-4 h-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => onSelectExercise(ex)}
+                          aria-label={`Add ${ex.name} to workout`}
+                          className="w-9 h-9 rounded-xl bg-[#090A0D] border border-white/10 flex items-center justify-center text-[#F97316] hover:border-orange-500/45 cursor-pointer active:scale-95 transition-colors"
+                        >
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
+                    {isHowToOpen && <ExerciseDemoPanel exercise={ex} />}
                   </div>
                 );
               })
