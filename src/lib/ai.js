@@ -430,6 +430,99 @@ Return ONLY valid JSON with this exact schema:
 }`;
 }
 
+function buildCoachCopilotPrompt(payload) {
+  const safetyBlock = buildSafetyBlock(payload.healthIntel || {});
+  const hasImage = Boolean(payload.imageBase64);
+  const userMessage = String(payload.message || '').trim();
+
+  return `You are the IronLeg AI Coach Copilot embedded inside the Coach tab.
+The user is talking to you directly while viewing today's Coach plan. You can answer briefly AND execute real app actions via structured JSON.
+
+${safetyBlock}
+
+Context:
+- User message: ${userMessage ? `"${userMessage}"` : '(No text — user attached a gym machine/exercise photo to identify and act on)'}
+- Photo attached: ${hasImage ? 'YES (identify the machine/exercise shown in the photo)' : 'NO'}
+- Recent Copilot conversation (for follow-up context): ${JSON.stringify(payload.copilotHistory || [])}
+- Tracked muscle groups (12): ${TRACKED_MUSCLES.join(', ')}
+- Today's current Coach plan: ${JSON.stringify(payload.currentCoachPlan || [])}
+- Today's already-logged exercises (Log tab): ${JSON.stringify(payload.todayLog || [])}
+- Muscle recovery readiness (last 14 days): ${JSON.stringify(payload.recoverySummary || [])}
+- 30-day per-exercise history (for 3-4 week double-progression weights/reps): ${JSON.stringify(payload.thirtyDaySummary || [])}
+- Known exercises: ${JSON.stringify(payload.knownExercises || [])}
+
+STRICT SAFETY GATE (MANDATORY):
+Before emitting "add_to_coach", "replace_in_coach", or "add_to_log", ALWAYS validate the exercise against active Intel precautions above.
+- If the user asks for an unsafe lift (e.g., conventional deadlift, barbell back squat, heavy barbell shrug, or Valsalva-heavy movement when spinal/disc or post-op precautions are active), DO NOT emit "add_to_coach" or "add_to_log" for the unsafe lift. Instead, warn clearly in "reply" why it is unsafe and offer a safe machine/cable alternative (or add the safe alternative if they asked for a replacement).
+- SORENESS / PAIN / INJURY OVERRIDE (CRITICAL): If the user mentions soreness, pain, tightness, or strain in a specific muscle or joint (e.g., "hamstring soreness", "shoulder hurts", "knee pain"):
+  1. Emit "add_intel_note" to save it to Intel.
+  2. Check "currentCoachPlan" for ANY exercise targeting that sore muscle/joint. NEVER replace a sore muscle's exercise with ANOTHER exercise for the SAME sore muscle (for example, NEVER swap a Hamstrings exercise to another Hamstrings exercise when hamstrings are sore!).
+  3. Instead, emit "replace_in_coach" replacing it with an exercise for a DIFFERENT, rested, uninjured muscle group from "recoverySummary" (e.g., Chest, Back, Shoulders, Biceps, Triceps, Calves, or Core) that respects all active Intel safety rules.
+- If a photo is attached without specific instructions to log it, default to "add_to_log" if they ask to log/add it, or "add_to_coach" if they ask to include it in Coach (or "add_to_log" if they just snapped a machine they are about to use, explaining what you added).
+- Keep "reply" concise (1-3 short sentences).
+- Follow 3-4 week double-progression rules for target sets/reps/weight, and use "trackingType": "timed_hold" (reps in seconds) for isometric holds or "hiit_interval" (sets=rounds, workSec, restSec) for HIIT blocks.
+
+Return ONLY valid JSON with this exact schema:
+{
+  "reply": "Concise 1-3 sentence Coach response.",
+  "actions": [
+    {
+      "type": "add_to_coach|replace_in_coach|add_to_log|add_intel_note",
+      "replaceTargetName": "Exact exercise name from currentCoachPlan if type is replace_in_coach, else null",
+      "exercise": {
+        "name": "Exercise Name",
+        "muscleGroup": "Chest|Back|Shoulders|Traps|Biceps|Triceps|Forearms|Quads|Hamstrings|Glutes|Calves|Core|Cardio",
+        "equipment": "Barbell|Dumbbell|Machine|Cable|Bodyweight",
+        "trackingType": "weight_reps|reps_only|timed_hold|duration_distance|hiit_interval",
+        "sets": 3,
+        "reps": 10,
+        "weight": 35,
+        "progressionNote": "Brief 1-line progression/safety note.",
+        "formCues": [
+          "Setup: brief setup cue.",
+          "Execution: brief movement cue.",
+          "Control: brief breathing/tempo cue."
+        ]
+      },
+      "intelNote": {
+        "title": "Short condition/symptom title",
+        "timeframe": "Today / Ongoing",
+        "detail": "User-reported note",
+        "aiRule": "Actionable conservative gym safety rule"
+      }
+    }
+  ]
+}
+(Include only relevant keys per action: "exercise" for coach/log actions, "intelNote" for add_intel_note. Return "actions": [] if only answering a question or blocking an unsafe lift.)`;
+}
+
+export function isExerciseBlockedByIntel(exerciseName = '', healthIntel = {}) {
+  const name = String(exerciseName || '').toLowerCase();
+  const activeNotes = Array.isArray(healthIntel?.notes)
+    ? healthIntel.notes.filter((n) => n?.active !== false)
+    : [];
+  const combinedIntel = [
+    healthIntel?.constraintsActive !== false ? healthIntel?.constraintsText : '',
+    healthIntel?.constraintsActive !== false ? healthIntel?.normalizedConstraints : '',
+    ...activeNotes.map((n) => `${n.title || ''} ${n.detail || ''} ${n.aiRule || ''}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (!combinedIntel.trim()) return null;
+
+  const hasBackOrPostOp =
+    /\b(disc|spine|spinal|lumbar|back|sciatica|varicocele|vericocele|post-op|surgery|valsalva|hernia|strain)\b/.test(
+      combinedIntel
+    );
+  if (!hasBackOrPostOp) return null;
+
+  if (/\b(conventional deadlift|barbell deadlift|barbell back squat|good morning)\b/.test(name)) {
+    return 'Blocked by active Intel spinal/post-op precautions (avoids heavy axial loading & Valsalva strain).';
+  }
+  return null;
+}
+
 function buildScanPrompt(payload) {
   const userDescription = String(payload.userDescription || '').trim();
   const hasImage = Boolean(payload.imageBase64);
@@ -470,6 +563,27 @@ function buildGeminiBody(payload, model = '') {
       generationConfig: {
         temperature: 0.4,
         maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+        ...thinkingPatch,
+      },
+    };
+  }
+
+  if (payload.action === 'coach_copilot') {
+    const parts = [{ text: buildCoachCopilotPrompt(payload) }];
+    if (payload.imageBase64) {
+      parts.push({
+        inlineData: {
+          mimeType: payload.mimeType || 'image/jpeg',
+          data: payload.imageBase64,
+        },
+      });
+    }
+    return {
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: model === 'gemini-4-hydrogen' ? 4096 : 2048,
         responseMimeType: 'application/json',
         ...thinkingPatch,
       },
@@ -690,21 +804,24 @@ export async function testGeminiKey(rawKey) {
 
 async function callOpenAICompatible({ url, apiKey, model, badge, payload, extraHeaders = {} }) {
   const isCoach = payload.action === 'coach';
+  const isCopilot = payload.action === 'coach_copilot';
   const isSwap = payload.action === 'swap_exercise';
   const isExtract = payload.action === 'extract_intel';
   const isNormalize = payload.action === 'normalize_intel';
   const isPolish = payload.action === 'polish_text';
   const promptText = isCoach
     ? buildCoachPrompt(payload)
-    : isSwap
-      ? buildSwapExercisePrompt(payload)
-      : isPolish
-        ? buildPolishTextPrompt(payload)
-        : isNormalize
-          ? buildNormalizeIntelPrompt(payload)
-          : isExtract
-            ? buildExtractIntelPrompt(payload)
-            : buildScanPrompt(payload);
+    : isCopilot
+      ? buildCoachCopilotPrompt(payload)
+      : isSwap
+        ? buildSwapExercisePrompt(payload)
+        : isPolish
+          ? buildPolishTextPrompt(payload)
+          : isNormalize
+            ? buildNormalizeIntelPrompt(payload)
+            : isExtract
+              ? buildExtractIntelPrompt(payload)
+              : buildScanPrompt(payload);
   const imgBase64 =
     payload.imageBase64 ||
     (isExtract && payload.mimeType?.startsWith('image/') ? payload.fileBase64 : '');
@@ -769,6 +886,7 @@ export async function callIronLegAI(payload) {
 
   if (
     payload.action === 'coach' ||
+    (payload.action === 'coach_copilot' && !payload.imageBase64) ||
     payload.action === 'swap_exercise' ||
     payload.action === 'normalize_intel' ||
     payload.action === 'polish_text'

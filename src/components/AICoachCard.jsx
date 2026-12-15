@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Sparkles,
   Loader2,
@@ -8,10 +8,16 @@ import {
   ChevronDown,
   Plus,
   ShieldCheck,
+  Camera,
+  Image as ImageIcon,
+  ArrowUp,
+  X,
 } from 'lucide-react';
 import {
   callIronLegAI,
+  compressImageToBase64,
   computeMuscleRecovery,
+  isExerciseBlockedByIntel,
   MAJOR_LIFTING_MUSCLES,
 } from '../lib/ai';
 import { inferTrackingType } from '../data/exercises';
@@ -96,11 +102,13 @@ function buildThirtyDaySummary(logsByDate = {}, todayKey) {
 
 export default function AICoachCard({
   logsByDate,
+  todayLogEntries = [],
   selectedDate,
   allExercises,
   healthIntel,
   onAddSingleExercise,
   onLoadPlan,
+  onAddIntelNote,
   onOpenAISettings,
 }) {
   const [loading, setLoading] = useState(false);
@@ -111,6 +119,16 @@ export default function AICoachCard({
   const [exerciseCount, setExerciseCount] = useState(5);
   const [expandedCards, setExpandedCards] = useState({});
   const [expandedRecoveryGroup, setExpandedRecoveryGroup] = useState(null); // null | 'upper' | 'lower'
+
+  // Coach Copilot State
+  const [copilotInput, setCopilotInput] = useState('');
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [copilotImage, setCopilotImage] = useState(null); // { base64, mimeType, previewUrl }
+  const [showPhotoMenu, setShowPhotoMenu] = useState(false);
+  const [copilotBanner, setCopilotBanner] = useState(null); // { reply, tags, modelUsed, expanded }
+  const [copilotHistory, setCopilotHistory] = useState([]);
+  const cameraCaptureRef = useRef(null);
+  const galleryPickerRef = useRef(null);
 
   useEffect(() => {
     saveStoredCoachPlan(plan);
@@ -357,7 +375,182 @@ export default function AICoachCard({
     }
   };
 
+  const handleCopilotFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    setShowPhotoMenu(false);
+    if (!file) return;
+    try {
+      const compressed = await compressImageToBase64(file, 800, 0.8);
+      setCopilotImage(compressed);
+    } catch (err) {
+      setError(err?.message || 'Could not read image.');
+    }
+  };
+
+  const handleCopilotSubmit = async (e) => {
+    e?.preventDefault();
+    const message = copilotInput.trim();
+    if ((!message && !copilotImage) || copilotLoading) return;
+
+    setError('');
+    setShowPhotoMenu(false);
+    setCopilotLoading(true);
+
+    try {
+      const todayKey = selectedDate || toDateKey();
+      const thirtyDaySummary = buildThirtyDaySummary(logsByDate, todayKey);
+      const knownExercises = (allExercises || []).slice(0, 75).map((ex) => ({
+        name: ex.name,
+        muscleGroup: ex.muscleGroup,
+        equipment: ex.equipment,
+        trackingType: ex.trackingType,
+      }));
+
+      const res = await callIronLegAI({
+        action: 'coach_copilot',
+        message,
+        copilotHistory: copilotHistory.slice(-6),
+        imageBase64: copilotImage?.base64 || '',
+        mimeType: copilotImage?.mimeType || 'image/jpeg',
+        currentCoachPlan: (plan?.exercises || []).map((ex) => ({
+          name: ex.name,
+          muscleGroup: ex.muscleGroup,
+          equipment: ex.equipment,
+          sets: ex.sets,
+          reps: ex.reps,
+          weight: ex.weight,
+        })),
+        todayLog: (todayLogEntries || []).map((entry) => ({
+          name: entry.exerciseName,
+          muscleGroup: entry.muscleGroup,
+          equipment: entry.equipment,
+          sets: (entry.sets || []).length,
+        })),
+        recoverySummary: recovery,
+        thirtyDaySummary,
+        knownExercises,
+        healthIntel: {
+          notes: activeIntel.notes,
+          constraintsText: activeIntel.constraintsText,
+          normalizedConstraints: activeIntel.normalizedConstraints,
+        },
+      });
+
+      const actions = Array.isArray(res?.actions) ? res.actions : [];
+      const executedTags = [];
+      const blockedReasons = [];
+
+      for (const act of actions) {
+        if (!act || !act.type) continue;
+
+        if (act.type === 'add_intel_note' && act.intelNote && onAddIntelNote) {
+          onAddIntelNote(act.intelNote);
+          executedTags.push('Saved to Intel');
+          continue;
+        }
+
+        if (
+          (act.type === 'add_to_coach' ||
+            act.type === 'replace_in_coach' ||
+            act.type === 'add_to_log') &&
+          act.exercise?.name
+        ) {
+          const blockedMsg = isExerciseBlockedByIntel(act.exercise.name, healthIntel);
+          if (blockedMsg) {
+            blockedReasons.push(`${act.exercise.name}: ${blockedMsg}`);
+            continue;
+          }
+
+          if (act.type === 'add_to_log' && onAddSingleExercise) {
+            onAddSingleExercise(act.exercise, false);
+            executedTags.push(`Logged ${act.exercise.name}`);
+          } else if (act.type === 'add_to_coach') {
+            setPlan((prev) => {
+              const base = prev || {
+                focusTitle: 'Custom Coach Session',
+                rationale: 'Updated via Coach Copilot.',
+                exercises: [],
+              };
+              const exists = base.exercises.some(
+                (item) =>
+                  (item.name || '').toLowerCase() ===
+                  (act.exercise.name || '').toLowerCase()
+              );
+              const nextExercises = exists
+                ? base.exercises
+                : [...base.exercises, act.exercise];
+              return {
+                ...base,
+                exercises: nextExercises,
+                modelUsed: res.modelUsed || base.modelUsed,
+              };
+            });
+            executedTags.push(`Added ${act.exercise.name} to Coach`);
+          } else if (act.type === 'replace_in_coach') {
+            setPlan((prev) => {
+              if (!prev) {
+                return {
+                  focusTitle: 'Custom Coach Session',
+                  rationale: 'Updated via Coach Copilot.',
+                  exercises: [act.exercise],
+                  modelUsed: res.modelUsed,
+                };
+              }
+              const targetLower = String(act.replaceTargetName || '').toLowerCase();
+              let replaced = false;
+              const nextExercises = prev.exercises.map((item) => {
+                if (!replaced && targetLower && (item.name || '').toLowerCase() === targetLower) {
+                  replaced = true;
+                  return act.exercise;
+                }
+                return item;
+              });
+              if (!replaced) {
+                nextExercises.push(act.exercise);
+              }
+              return {
+                ...prev,
+                exercises: nextExercises,
+                modelUsed: res.modelUsed || prev.modelUsed,
+              };
+            });
+            executedTags.push(`Updated Coach with ${act.exercise.name}`);
+          }
+        }
+      }
+
+      const finalReply = [
+        res?.reply || 'Done.',
+        blockedReasons.length > 0 ? blockedReasons.join(' ') : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      setCopilotBanner({
+        reply: finalReply,
+        tags: executedTags,
+        modelUsed: res?.modelUsed || '',
+        expanded: false,
+      });
+      setCopilotHistory((prev) =>
+        [
+          ...prev,
+          { role: 'user', text: message || '[Machine photo]' },
+          { role: 'assistant', text: finalReply },
+        ].slice(-6)
+      );
+      setCopilotInput('');
+      setCopilotImage(null);
+    } catch (err) {
+      setError(err?.message || 'Coach Copilot failed.');
+    } finally {
+      setCopilotLoading(false);
+    }
+  };
+
   return (
+    <>
     <section
       aria-label="AI Muscle-Recovery Coach"
       className="surface-card rounded-2xl p-4 space-y-3"
@@ -685,5 +878,162 @@ export default function AICoachCard({
         </div>
       )}
     </section>
+
+    {/* Smoked-Glass Coach Copilot Bar & Reply Banner */}
+    <div
+      className="fixed left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-xl z-20 space-y-2"
+      style={{ bottom: 'calc(82px + env(safe-area-inset-bottom))' }}
+    >
+      {copilotBanner && (
+        <div className="animate-panel-enter copilot-reply-glass rounded-2xl px-3.5 py-2.5 text-xs">
+          <div className="flex items-start justify-between gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setCopilotBanner((prev) =>
+                  prev ? { ...prev, expanded: !prev.expanded } : null
+                )
+              }
+              className="min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <p
+                className={`text-[#F5F5F7] leading-snug ${
+                  copilotBanner.expanded ? '' : 'line-clamp-3'
+                }`}
+              >
+                {copilotBanner.reply}
+              </p>
+              {(copilotBanner.tags?.length > 0 || copilotBanner.modelUsed) && (
+                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  {copilotBanner.tags?.map((tag, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                  {copilotBanner.modelUsed && (
+                    <span className="font-mono-nums text-[10px] text-[#949BA8]">
+                      {copilotBanner.modelUsed}
+                    </span>
+                  )}
+                </div>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCopilotBanner(null)}
+              aria-label="Dismiss Coach reply"
+              className="w-6 h-6 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showPhotoMenu && (
+        <div className="animate-panel-enter copilot-reply-glass rounded-2xl p-1.5 inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => cameraCaptureRef.current?.click()}
+            className="h-8 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-[#F5F5F7] text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#F97316]" />
+            Take Photo
+          </button>
+          <button
+            type="button"
+            onClick={() => galleryPickerRef.current?.click()}
+            className="h-8 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-[#F5F5F7] text-[11px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-[#F97316]" />
+            Gallery
+          </button>
+        </div>
+      )}
+
+      {copilotImage && (
+        <div className="animate-panel-enter copilot-reply-glass rounded-xl px-2.5 py-1.5 inline-flex items-center gap-2">
+          <img
+            src={copilotImage.previewUrl}
+            alt="Attached machine"
+            className="w-7 h-7 rounded-lg object-cover border border-white/15"
+          />
+          <span className="text-[11px] text-[#F5F5F7] font-medium">
+            Machine photo attached
+          </span>
+          <button
+            type="button"
+            onClick={() => setCopilotImage(null)}
+            aria-label="Remove attached photo"
+            className="w-5 h-5 rounded-full bg-white/[0.08] text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleCopilotSubmit}
+        className="copilot-glass-bar rounded-[22px] p-1.5 flex items-center gap-1.5"
+      >
+        <input
+          ref={cameraCaptureRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleCopilotFileSelected}
+          className="hidden"
+        />
+        <input
+          ref={galleryPickerRef}
+          type="file"
+          accept="image/*"
+          onChange={handleCopilotFileSelected}
+          className="hidden"
+        />
+
+        <button
+          type="button"
+          onClick={() => setShowPhotoMenu((v) => !v)}
+          disabled={copilotLoading}
+          aria-label="Attach machine photo or take photo"
+          title="Take photo or choose from gallery"
+          className={`w-9 h-9 rounded-2xl border flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-colors disabled:opacity-50 ${
+            showPhotoMenu || copilotImage
+              ? 'bg-white/[0.12] border-[#F97316]/60 text-[#F97316]'
+              : 'bg-white/[0.05] border-white/[0.10] text-[#949BA8] hover:text-[#F5F5F7]'
+          }`}
+        >
+          <Camera className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+
+        <input
+          type="text"
+          value={copilotInput}
+          onChange={(e) => setCopilotInput(e.target.value)}
+          placeholder="Ask Coach, add Pec Deck, or snap a machine..."
+          disabled={copilotLoading}
+          className="flex-1 min-w-0 h-9 px-2 bg-transparent text-xs text-[#F5F5F7] placeholder:text-[#949BA8]/75 focus:outline-none"
+        />
+
+        <button
+          type="submit"
+          disabled={copilotLoading || (!copilotInput.trim() && !copilotImage)}
+          aria-label="Send to Coach Copilot"
+          className="copilot-send-pill h-9 px-3 rounded-2xl text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-transform disabled:opacity-45"
+        >
+          {copilotLoading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <ArrowUp className="w-3.5 h-3.5" strokeWidth={2.25} />
+          )}
+          <span>Send</span>
+        </button>
+      </form>
+    </div>
+    </>
   );
 }

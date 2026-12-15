@@ -741,6 +741,24 @@ export default function App() {
     setActiveTab('log');
   };
 
+  const handleAddIntelNoteFromCopilot = (note) => {
+    if (!note || (!note.title && !note.detail && !note.aiRule)) return;
+    const newNote = {
+      id: generateId(),
+      title: String(note.title || 'Training Note').trim(),
+      timeframe: String(note.timeframe || 'Today').trim(),
+      detail: String(note.detail || note.aiRule || '').trim(),
+      aiRule: String(note.aiRule || note.detail || '').trim(),
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    handleUpdateHealthIntel({
+      ...healthIntel,
+      notes: [newNote, ...(healthIntel?.notes || [])],
+      updatedAt: new Date().toISOString(),
+    });
+  };
+
   const handleFullRefresh = useCallback(async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
@@ -1057,14 +1075,16 @@ export default function App() {
         )}
 
         {activeTab === 'coach' && (
-          <div className="max-w-xl mx-auto px-4 pt-4 pb-32">
+          <div className="max-w-xl mx-auto px-4 pt-4 pb-[calc(152px+env(safe-area-inset-bottom))]">
             <AICoachCard
               logsByDate={logsByDate}
+              todayLogEntries={currentDayEntries}
               selectedDate={selectedDate}
               allExercises={allExercises}
               healthIntel={healthIntel}
               onAddSingleExercise={handleAddSingleAIExercise}
               onLoadPlan={handleLoadAIPlan}
+              onAddIntelNote={handleAddIntelNoteFromCopilot}
               onOpenAISettings={() => setShowAISettings(true)}
             />
           </div>

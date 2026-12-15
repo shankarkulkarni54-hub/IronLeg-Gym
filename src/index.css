@@ -146,6 +146,46 @@
     0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
+.copilot-glass-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 27, 36, 0.82) 0%,
+    rgba(13, 15, 21, 0.78) 100%
+  );
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.copilot-reply-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(24, 27, 36, 0.88) 0%,
+    rgba(16, 18, 25, 0.84) 100%
+  );
+  -webkit-backdrop-filter: blur(18px) saturate(170%);
+  backdrop-filter: blur(18px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(0, 0, 0, 0.42);
+}
+
+.copilot-send-pill {
+  background: linear-gradient(180deg, #F7ECD8 0%, #E7D4B5 100%);
+  color: #111215;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 2px 8px rgba(0, 0, 0, 0.32);
+}
+
+.copilot-send-pill:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FBF2E3 0%, #EEDDC1 100%);
+}
+
 .bottom-safe-fade {
   position: fixed;
   bottom: 0;
@@ -358,6 +398,38 @@
     rgba(244, 245, 247, 0.60) 0%,
     rgba(244, 245, 247, 0) 100%
   );
+}
+
+:root[data-theme="light"] .copilot-glass-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(240, 242, 246, 0.78) 100%
+  );
+  border: 1px solid rgba(17, 18, 21, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px rgba(17, 18, 21, 0.12);
+}
+
+:root[data-theme="light"] .copilot-reply-glass {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(244, 245, 247, 0.86) 100%
+  );
+  border: 1px solid rgba(17, 18, 21, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 8px 24px rgba(17, 18, 21, 0.10);
+}
+
+:root[data-theme="light"] .copilot-send-pill {
+  background: linear-gradient(180deg, #22252C 0%, #111215 100%);
+  color: #F7ECD8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 8px rgba(17, 18, 21, 0.22);
 }
 
 :root[data-theme="light"] .bg-\[\#090A0D\],
