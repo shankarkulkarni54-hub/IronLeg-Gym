@@ -1,8 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Sparkles } from 'lucide-react';
+import Model from 'react-body-highlighter';
 import { findBestExerciseDemo, loadExerciseDemoDb } from '../lib/exerciseDemos';
 
-const BACK_MUSCLES = new Set(['Back', 'Triceps', 'Hamstrings']);
+const GROUP_TO_RBH = {
+  Chest: { view: 'anterior', muscles: ['chest'] },
+  Back: { view: 'posterior', muscles: ['upper-back', 'lower-back'] },
+  Traps: { view: 'posterior', muscles: ['trapezius'] },
+  Shoulders: { view: 'anterior', muscles: ['front-deltoids'] },
+  Biceps: { view: 'anterior', muscles: ['biceps'] },
+  Triceps: { view: 'posterior', muscles: ['triceps'] },
+  Forearms: { view: 'anterior', muscles: ['forearm'] },
+  Quads: { view: 'anterior', muscles: ['quadriceps'] },
+  Hamstrings: { view: 'posterior', muscles: ['hamstring'] },
+  Glutes: { view: 'posterior', muscles: ['gluteal'] },
+  Calves: { view: 'posterior', muscles: ['calves'] },
+  Core: { view: 'anterior', muscles: ['abs', 'obliques'] },
+  Cardio: { view: 'anterior', muscles: ['quadriceps', 'calves'] },
+};
 
 const DEFAULT_CUES_BY_MUSCLE = {
   Chest: [
@@ -58,53 +73,16 @@ const DEFAULT_CUES_BY_MUSCLE = {
 };
 
 function MiniMuscleHighlightSVG({ muscleGroup }) {
-  const showBack = BACK_MUSCLES.has(muscleGroup);
-  const fillFor = (target) =>
-    muscleGroup === target ? '#F97316' : '#1B1F2A';
-  const strokeFor = (target) =>
-    muscleGroup === target ? '#FDBA74' : '#2A303D';
-
+  const cfg = GROUP_TO_RBH[muscleGroup] || GROUP_TO_RBH.Chest;
   return (
-    <svg
-      viewBox="0 0 240 385"
-      className="w-20 h-28 select-none shrink-0"
-      role="img"
-      aria-label={`${muscleGroup} anatomical highlight`}
-    >
-      <g fill="#12141A" stroke="#2A303D" strokeWidth="1.5" strokeLinejoin="round">
-        <path d="M120,14 C109,14 102,23 103,35 C103,44 110,52 120,52 C130,52 137,44 137,35 C138,23 131,14 120,14 Z" />
-        <path d="M74,70 C90,64 150,64 166,70 C172,88 164,116 155,138 C149,154 152,172 158,192 C142,202 98,202 82,192 C88,172 91,154 85,138 C76,116 68,88 74,70 Z" />
-        <path d="M73,71 C58,74 51,88 50,106 C49,122 44,142 39,162 C36,174 33,186 35,196 C37,202 43,204 46,198 C49,190 50,178 53,168 C58,148 64,132 68,116 C70,104 72,88 74,74 Z" />
-        <path d="M167,71 C182,74 189,88 190,106 C191,122 196,142 201,162 C204,174 207,186 205,196 C203,202 197,204 194,198 C191,190 190,178 187,168 C182,148 176,132 172,116 C170,104 168,88 166,74 Z" />
-        <path d="M82,192 C78,218 80,252 84,276 C86,296 84,322 86,348 C87,358 83,366 91,368 C99,369 103,362 103,350 C105,326 109,298 110,276 C113,248 116,220 118,198 Z" />
-        <path d="M158,192 C162,218 160,252 156,276 C154,296 156,322 154,348 C153,358 157,366 149,368 C141,369 137,362 137,350 C135,326 131,298 130,276 C127,248 124,220 122,198 Z" />
-      </g>
-      {!showBack ? (
-        <g>
-          <path d="M74,71 C61,74 54,86 55,101 C63,103 71,97 75,86 Z" fill={fillFor('Shoulders')} stroke={strokeFor('Shoulders')} />
-          <path d="M166,71 C179,74 186,86 185,101 C177,103 169,97 165,86 Z" fill={fillFor('Shoulders')} stroke={strokeFor('Shoulders')} />
-          <path d="M77,74 C92,70 109,73 118,80 C118,95 116,108 106,112 C92,115 79,108 75,95 Z" fill={fillFor('Chest')} stroke={strokeFor('Chest')} />
-          <path d="M163,74 C148,70 131,73 122,80 C122,95 124,108 134,112 C148,115 161,108 165,95 Z" fill={fillFor('Chest')} stroke={strokeFor('Chest')} />
-          <path d="M55,103 C52,116 51,129 56,138 C63,138 68,125 70,108 C66,102 60,101 55,103 Z" fill={fillFor('Biceps')} stroke={strokeFor('Biceps')} />
-          <path d="M185,103 C188,116 189,129 184,138 C177,138 172,125 170,108 C174,102 180,101 185,103 Z" fill={fillFor('Biceps')} stroke={strokeFor('Biceps')} />
-          <path d="M101,116 C113,114 127,114 139,116 C141,134 139,156 135,178 C126,184 114,184 105,178 C101,156 99,134 101,116 Z" fill={fillFor('Core')} stroke={strokeFor('Core')} />
-          <path d="M83,198 C96,194 110,198 115,212 C115,238 111,264 103,275 C92,276 84,262 82,238 C80,218 81,206 83,198 Z" fill={fillFor('Quads')} stroke={strokeFor('Quads')} />
-          <path d="M157,198 C144,194 130,198 125,212 C125,238 129,264 137,275 C148,276 156,262 158,238 C160,218 159,206 157,198 Z" fill={fillFor('Quads')} stroke={strokeFor('Quads')} />
-          <path d="M86,288 C95,284 104,288 106,304 C106,322 102,338 95,344 C88,338 85,320 86,288 Z" fill={fillFor('Calves')} stroke={strokeFor('Calves')} />
-          <path d="M154,288 C145,284 136,288 134,304 C134,322 138,338 145,344 C152,338 155,320 154,288 Z" fill={fillFor('Calves')} stroke={strokeFor('Calves')} />
-        </g>
-      ) : (
-        <g>
-          <path d="M107,54 C115,52 125,52 133,54 L148,74 C146,92 136,108 120,114 C104,108 94,92 92,74 Z" fill={fillFor('Back')} stroke={strokeFor('Back')} />
-          <path d="M78,86 C86,84 95,94 105,112 C108,128 106,144 98,154 C88,142 80,118 78,86 Z" fill={fillFor('Back')} stroke={strokeFor('Back')} />
-          <path d="M162,86 C154,84 145,94 135,112 C132,128 134,144 142,154 C152,142 160,118 162,86 Z" fill={fillFor('Back')} stroke={strokeFor('Back')} />
-          <path d="M55,103 C51,116 51,130 57,140 C64,139 69,124 71,108 C67,102 60,101 55,103 Z" fill={fillFor('Triceps')} stroke={strokeFor('Triceps')} />
-          <path d="M185,103 C189,116 189,130 183,140 C176,139 171,124 169,108 C173,102 180,101 185,103 Z" fill={fillFor('Triceps')} stroke={strokeFor('Triceps')} />
-          <path d="M84,180 C98,172 114,176 117,194 C117,228 113,258 104,274 C92,275 84,258 82,232 C80,208 81,192 84,180 Z" fill={fillFor('Hamstrings')} stroke={strokeFor('Hamstrings')} />
-          <path d="M156,180 C142,172 126,176 123,194 C123,228 127,258 136,274 C148,275 156,258 158,232 C160,208 159,192 156,180 Z" fill={fillFor('Hamstrings')} stroke={strokeFor('Hamstrings')} />
-        </g>
-      )}
-    </svg>
+    <Model
+      type={cfg.view}
+      data={[{ name: muscleGroup || 'Target', muscles: cfg.muscles }]}
+      bodyColor="var(--rbh-base)"
+      highlightedColors={['var(--rbh-highlight)']}
+      style={{ width: '76px' }}
+      svgStyle={{ width: '100%', height: '104px' }}
+    />
   );
 }
 
@@ -139,7 +117,8 @@ export default function ExerciseDemoPanel({ exercise }) {
     return () => clearInterval(timer);
   }, [demo, imgError]);
 
-  const hasAnimatedFrames = Boolean(demo?.frames?.length > 0 && !imgError);
+  const hasGif = Boolean(demo?.gifUrl && !imgError);
+  const hasAnimatedFrames = Boolean(!hasGif && demo?.frames?.length > 0 && !imgError);
   const cues =
     Array.isArray(exercise?.formCues) && exercise.formCues.length > 0
       ? exercise.formCues.slice(0, 3)
@@ -149,9 +128,16 @@ export default function ExerciseDemoPanel({ exercise }) {
 
   return (
     <div className="animate-panel-enter mt-2.5 pt-2.5 border-t border-white/[0.08] flex flex-col sm:flex-row gap-3">
-      {/* Animated Human Figure / Anatomical Muscle Highlight */}
+      {/* Animated Exercise GIF / Anatomical Muscle Highlight */}
       <div className="w-full sm:w-36 h-36 sm:h-32 rounded-xl bg-[#12141A] border border-white/[0.08] overflow-hidden relative flex items-center justify-center shrink-0">
-        {hasAnimatedFrames ? (
+        {hasGif ? (
+          <img
+            src={demo.gifUrl}
+            alt={`${exercise.name} form animation`}
+            onError={() => setImgError(true)}
+            className="w-full h-full object-contain bg-white"
+          />
+        ) : hasAnimatedFrames ? (
           <>
             <img
               src={demo.frames[frameIdx] || demo.frames[0]}

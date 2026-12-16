@@ -1,6 +1,11 @@
-const FREE_EXERCISE_DB_URL =
+const ANIMATED_GIF_DB_URL =
+  'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/data/exercises.json';
+const ANIMATED_GIF_BASE =
+  'https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/';
+
+const FALLBACK_DB_URL =
   'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
-const FREE_EXERCISE_IMG_BASE =
+const FALLBACK_IMG_BASE =
   'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 
 let cachedDbPromise = null;
@@ -23,24 +28,27 @@ const STOP_WORDS = new Set([
 ]);
 
 const MUSCLE_SYNONYMS = {
-  Chest: ['chest'],
-  Back: ['lats', 'middle back', 'lower back', 'traps'],
-  Shoulders: ['shoulders'],
+  Chest: ['chest', 'pectorals'],
+  Back: ['lats', 'middle back', 'lower back', 'back', 'upper back'],
+  Shoulders: ['shoulders', 'delts', 'deltoids'],
+  Traps: ['traps', 'trapezius'],
   Biceps: ['biceps'],
   Triceps: ['triceps'],
-  Quads: ['quadriceps'],
-  Hamstrings: ['hamstrings', 'glutes'],
+  Forearms: ['forearms', 'forearm'],
+  Quads: ['quadriceps', 'quads'],
+  Hamstrings: ['hamstrings'],
+  Glutes: ['glutes', 'gluteal'],
   Calves: ['calves'],
-  Core: ['abdominals'],
-  Cardio: ['quadriceps', 'hamstrings', 'calves'],
+  Core: ['abdominals', 'abs', 'waist'],
+  Cardio: ['cardio', 'quadriceps', 'hamstrings', 'calves'],
 };
 
 const EQUIP_SYNONYMS = {
-  Barbell: ['barbell', 'e-z curl bar'],
+  Barbell: ['barbell', 'e-z curl bar', 'ez barbell', 'olympic barbell'],
   Dumbbell: ['dumbbell'],
-  Machine: ['machine'],
+  Machine: ['machine', 'leverage machine', 'sled machine', 'smith machine'],
   Cable: ['cable'],
-  Bodyweight: ['body only'],
+  Bodyweight: ['body only', 'body weight', 'bodyweight'],
 };
 
 function tokenize(text) {
@@ -56,28 +64,55 @@ function tokenize(text) {
     .filter((t) => t && !STOP_WORDS.has(t));
 }
 
+function splitEnglishInstructions(raw) {
+  if (Array.isArray(raw)) return raw.slice(0, 3);
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
 export async function loadExerciseDemoDb() {
   if (cachedDb) return cachedDb;
   if (!cachedDbPromise) {
-    cachedDbPromise = fetch(FREE_EXERCISE_DB_URL)
+    cachedDbPromise = fetch(ANIMATED_GIF_DB_URL)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
       .then((data) => {
-        cachedDb = Array.isArray(data) ? data : [];
-        return cachedDb;
+        if (Array.isArray(data) && data.length > 0) {
+          cachedDb = { source: 'gif', items: data };
+          return cachedDb;
+        }
+        throw new Error('Empty dataset');
       })
-      .catch(() => {
-        cachedDbPromise = null;
-        return [];
-      });
+      .catch(() =>
+        fetch(FALLBACK_DB_URL)
+          .then((res) => (res.ok ? res.json() : []))
+          .then((data) => {
+            cachedDb = {
+              source: 'frames',
+              items: Array.isArray(data) ? data : [],
+            };
+            return cachedDb;
+          })
+          .catch(() => {
+            cachedDbPromise = null;
+            return { source: 'gif', items: [] };
+          })
+      );
   }
   return cachedDbPromise;
 }
 
 export function findBestExerciseDemo(db, exercise) {
-  if (!Array.isArray(db) || db.length === 0 || !exercise?.name) return null;
+  const items = Array.isArray(db) ? db : db?.items;
+  const source = Array.isArray(db) ? 'frames' : db?.source || 'gif';
+  if (!Array.isArray(items) || items.length === 0 || !exercise?.name) return null;
 
   const queryTokens = tokenize(exercise.name);
   if (queryTokens.length === 0) return null;
@@ -88,10 +123,12 @@ export function findBestExerciseDemo(db, exercise) {
   let bestItem = null;
   let bestScore = 0;
 
-  for (const item of db) {
-    if (!item?.name || !Array.isArray(item.images) || item.images.length === 0) {
-      continue;
-    }
+  for (const item of items) {
+    const hasMedia =
+      source === 'gif'
+        ? Boolean(item?.gif_url)
+        : Array.isArray(item?.images) && item.images.length > 0;
+    if (!item?.name || !hasMedia) continue;
 
     const itemTokens = tokenize(item.name);
     if (itemTokens.length === 0) continue;
@@ -116,7 +153,12 @@ export function findBestExerciseDemo(db, exercise) {
     const itemMuscles = [
       ...(item.primaryMuscles || []),
       ...(item.secondaryMuscles || []),
-    ].map((m) => String(m).toLowerCase());
+      item.target,
+      item.body_part,
+      item.muscle_group,
+    ]
+      .filter(Boolean)
+      .map((m) => String(m).toLowerCase());
 
     if (targetMuscles.some((m) => itemMuscles.includes(m))) {
       score += 1.25;
@@ -134,15 +176,24 @@ export function findBestExerciseDemo(db, exercise) {
     }
   }
 
-  // Require meaningful token match to avoid unrelated demonstrations
-  if (!bestItem || bestScore < 3.2) return null;
+  if (!bestItem || bestScore < 3.0) return null;
+
+  if (source === 'gif') {
+    return {
+      name: bestItem.name,
+      gifUrl: `${ANIMATED_GIF_BASE}${bestItem.gif_url}`,
+      frames: [],
+      instructions: splitEnglishInstructions(bestItem.instructions?.en),
+    };
+  }
 
   const frames = bestItem.images
     .slice(0, 2)
-    .map((p) => `${FREE_EXERCISE_IMG_BASE}${p}`);
+    .map((p) => `${FALLBACK_IMG_BASE}${p}`);
 
   return {
     name: bestItem.name,
+    gifUrl: '',
     frames,
     instructions: Array.isArray(bestItem.instructions)
       ? bestItem.instructions.slice(0, 3)
