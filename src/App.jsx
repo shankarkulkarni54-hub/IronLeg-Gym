@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { MotionConfig, motion, AnimatePresence } from 'motion/react';
 import {
   Dumbbell,
   CalendarDays,
@@ -92,7 +93,7 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'light' ? '#F4F5F7' : '#090A0D');
+      metaTheme.setAttribute('content', theme === 'light' ? '#F2F2F7' : '#000000');
     }
     try {
       localStorage.setItem('ironleg_theme_v1', theme);
@@ -812,6 +813,7 @@ export default function App() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -951,7 +953,12 @@ export default function App() {
             </span>
           </div>
         )}
-        <div key={activeTab} className="animate-tab-enter">
+        <motion.div
+          key={activeTab}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
         {activeTab === 'log' && (
           <>
             <DateStrip
@@ -1041,18 +1048,37 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    {visibleEntries.map((entry, idx) => (
-                      <WorkoutEntryCard
-                        key={entry.id}
-                        entry={entry}
-                        dateStr={selectedDate}
-                        logsByDate={logsByDate}
-                        isPR={isExercisePR(logsByDate, selectedDate, entry)}
-                        isTop={idx === 0}
-                        onUpdateEntry={handleUpdateEntry}
-                        onDeleteEntry={handleDeleteEntry}
-                      />
-                    ))}
+                    <AnimatePresence mode="popLayout" initial={false}>
+                      {visibleEntries.map((entry, idx) => (
+                        <motion.div
+                          key={entry.id}
+                          layout
+                          initial={{ opacity: 0, y: 6, scale: 0.985 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{
+                            opacity: 0,
+                            scale: 0.96,
+                            transition: { duration: 0.16, ease: [0.22, 1, 0.36, 1] },
+                          }}
+                          transition={{
+                            type: 'spring',
+                            stiffness: 420,
+                            damping: 34,
+                            mass: 0.8,
+                          }}
+                        >
+                          <WorkoutEntryCard
+                            entry={entry}
+                            dateStr={selectedDate}
+                            logsByDate={logsByDate}
+                            isPR={isExercisePR(logsByDate, selectedDate, entry)}
+                            isTop={idx === 0}
+                            onUpdateEntry={handleUpdateEntry}
+                            onDeleteEntry={handleDeleteEntry}
+                          />
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
                   </div>
                 )}
 
@@ -1120,7 +1146,7 @@ export default function App() {
             onOpenAISettings={() => setShowAISettings(true)}
           />
         )}
-        </div>
+        </motion.div>
       </main>
 
       {/* Bottom Safe-Area Frosted Fade & Navigation Dock */}
@@ -1137,22 +1163,35 @@ export default function App() {
             { id: 'history', label: 'History', Icon: CalendarDays, active: activeTab === 'history' && !showExercisePicker },
             { id: 'lifts', label: 'Lifts', Icon: BookOpen, active: activeTab === 'lifts' || showExercisePicker },
           ].map(({ id, label, Icon, active }) => (
-            <button
+            <motion.button
               key={id}
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => {
                 setShowExercisePicker(false);
                 setActiveTab(id);
               }}
-              className={`h-12 px-1 rounded-[20px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer active:scale-[0.95] transition-[transform,background-color,color,box-shadow] duration-150 ease-athletic ${
+              className={`relative h-12 min-h-[44px] px-1 rounded-[20px] flex flex-col items-center justify-center gap-1 text-[11px] font-medium cursor-pointer transition-colors duration-150 ${
                 active
-                  ? 'liquid-glass-tab-active'
-                  : 'text-[#949BA8] hover:text-[#F5F5F7]'
+                  ? 'font-semibold'
+                  : 'text-[#8E8E93] hover:text-[#F5F5F7]'
               }`}
+              style={
+                active
+                  ? { color: theme === 'light' ? '#8F6D1A' : '#E8C568' }
+                  : undefined
+              }
             >
-              <Icon className="w-4 h-4" strokeWidth={1.75} />
-              <span>{label}</span>
-            </button>
+              {active && (
+                <motion.div
+                  layoutId="activeTabPill"
+                  transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
+                  className="absolute inset-0 rounded-[20px] liquid-glass-tab-active"
+                />
+              )}
+              <Icon className="relative z-10 w-4 h-4" strokeWidth={1.75} />
+              <span className="relative z-10">{label}</span>
+            </motion.button>
           ))}
         </div>
       </nav>
@@ -1178,5 +1217,6 @@ export default function App() {
         />
       )}
     </div>
+    </MotionConfig>
   );
 }

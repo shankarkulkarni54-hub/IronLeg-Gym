@@ -1,7 +1,51 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Flame, Plus, Zap, Activity } from 'lucide-react';
-import { FRONT_MUSCLES, BACK_MUSCLES } from 'body-muscles';
+import Model from 'react-body-highlighter';
 import { MUSCLE_GROUPS } from '../data/exercises';
+
+const RBH_TO_GROUP = {
+  chest: 'Chest',
+  'upper-back': 'Back',
+  'lower-back': 'Back',
+  trapezius: 'Traps',
+  'front-deltoids': 'Shoulders',
+  'back-deltoids': 'Shoulders',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  forearm: 'Forearms',
+  quadriceps: 'Quads',
+  adductor: 'Quads',
+  hamstring: 'Hamstrings',
+  gluteal: 'Glutes',
+  abductors: 'Glutes',
+  calves: 'Calves',
+  'left-soleus': 'Calves',
+  'right-soleus': 'Calves',
+  abs: 'Core',
+  obliques: 'Core',
+};
+
+const RBH_LABELS = {
+  chest: 'Chest',
+  'upper-back': 'Upper Back & Lats',
+  'lower-back': 'Lower Back',
+  trapezius: 'Traps',
+  'front-deltoids': 'Front Delts',
+  'back-deltoids': 'Rear Delts',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  forearm: 'Forearms',
+  quadriceps: 'Quads',
+  adductor: 'Adductors',
+  hamstring: 'Hamstrings',
+  gluteal: 'Glutes',
+  abductors: 'Glute Medius',
+  calves: 'Calves',
+  'left-soleus': 'Soleus',
+  'right-soleus': 'Soleus',
+  abs: 'Abs',
+  obliques: 'Obliques',
+};
 
 function AnimatedNumber({ value, format = (v) => v }) {
   const [display, setDisplay] = useState(value);
@@ -137,122 +181,95 @@ export default function BodyMapSVG({
   const getRunnerZoneFill = (zone) =>
     activeRunnerZone === zone ? 'url(#activeMuscleGrad)' : 'url(#trainedFiberGrad)';
 
-  const isMusclePathTrained = (id) => {
-    // Chest (Clavicular Upper vs Sternal Lower/Mid)
-    if (id.startsWith('chest-upper-')) {
-      return isFrontPartTrained('Upper Chest', 'Chest', ['Upper Chest', 'Mid Chest', 'Lower Chest']);
+  const rbhData = useMemo(() => {
+    const items = [];
+    const pushGroup = (groupName, muscles) => {
+      const active = isSelected(groupName);
+      const trained = isTrained(groupName);
+      if (!active && !trained) return;
+      items.push({
+        name: groupName,
+        muscles,
+        frequency: active ? 2 : 1,
+      });
+    };
+
+    pushGroup('Chest', ['chest']);
+
+    const backMuscles = [];
+    if (isBackPartTrained('Lats') || isBackPartTrained('Upper / Mid Back')) {
+      backMuscles.push('upper-back');
     }
-    if (id.startsWith('chest-lower-')) {
-      return (
-        isFrontPartTrained('Mid Chest', 'Chest', ['Upper Chest', 'Mid Chest', 'Lower Chest']) ||
-        isFrontPartTrained('Lower Chest', 'Chest', ['Upper Chest', 'Mid Chest', 'Lower Chest'])
+    if (isBackPartTrained('Lower Back / Erectors')) {
+      backMuscles.push('lower-back');
+    }
+    if (backMuscles.length > 0 || isSelected('Back')) {
+      pushGroup('Back', backMuscles.length > 0 ? backMuscles : ['upper-back', 'lower-back']);
+    }
+
+    if (isTrained('Traps') || trainedBackSubParts.includes('Traps') || isSelected('Traps')) {
+      items.push({ name: 'Traps', muscles: ['trapezius'], frequency: isSelected('Traps') ? 2 : 1 });
+    }
+
+    const shoulderMuscles = [];
+    if (isFrontPartTrained('Front Delts', 'Shoulders', ['Front Delts', 'Side Delts'])) {
+      shoulderMuscles.push('front-deltoids');
+    }
+    if (isTrained('Shoulders') || trainedBackSubParts.includes('Rear Delts')) {
+      shoulderMuscles.push('back-deltoids');
+    }
+    if (shoulderMuscles.length > 0 || isSelected('Shoulders')) {
+      pushGroup(
+        'Shoulders',
+        shoulderMuscles.length > 0 ? shoulderMuscles : ['front-deltoids', 'back-deltoids']
       );
     }
-    // Shoulders
-    if (id.startsWith('shoulder-front-')) {
-      return isFrontPartTrained('Front Delts', 'Shoulders', ['Front Delts', 'Side Delts']);
+
+    pushGroup('Biceps', ['biceps']);
+    pushGroup('Triceps', ['triceps']);
+
+    if (
+      isTrained('Forearms') ||
+      trainedFrontSubParts.includes('Forearms') ||
+      trainedBackSubParts.includes('Forearms') ||
+      isSelected('Forearms')
+    ) {
+      items.push({
+        name: 'Forearms',
+        muscles: ['forearm'],
+        frequency: isSelected('Forearms') ? 2 : 1,
+      });
     }
-    if (id.startsWith('shoulder-side-')) {
-      return isFrontPartTrained('Side Delts', 'Shoulders', ['Front Delts', 'Side Delts']);
+
+    pushGroup('Quads', ['quadriceps', 'adductor']);
+    pushGroup('Hamstrings', ['hamstring']);
+
+    if (isTrained('Glutes') || trainedBackSubParts.includes('Glutes') || isSelected('Glutes')) {
+      items.push({
+        name: 'Glutes',
+        muscles: ['gluteal', 'abductors'],
+        frequency: isSelected('Glutes') ? 2 : 1,
+      });
     }
-    if (id.startsWith('deltoid-rear-')) {
-      return isTrained('Shoulders') || trainedBackSubParts.includes('Rear Delts');
+
+    pushGroup('Calves', ['calves', 'left-soleus', 'right-soleus']);
+
+    const coreMuscles = [];
+    if (isFrontPartTrained('Abs', 'Core', ['Abs', 'Obliques'])) coreMuscles.push('abs');
+    if (isFrontPartTrained('Obliques', 'Core', ['Abs', 'Obliques'])) coreMuscles.push('obliques');
+    if (coreMuscles.length > 0 || isSelected('Core')) {
+      pushGroup('Core', coreMuscles.length > 0 ? coreMuscles : ['abs', 'obliques']);
     }
-    // Back & Traps
-    if (id.startsWith('lats-')) return isBackPartTrained('Lats');
-    if (id.startsWith('traps-')) {
-      return (
-        isTrained('Traps') ||
-        trainedBackSubParts.includes('Traps') ||
-        isBackPartTrained('Upper / Mid Back')
-      );
-    }
-    if (id.startsWith('lower-back-')) return isBackPartTrained('Lower Back / Erectors');
-    // Arms & Forearms
-    if (id.startsWith('biceps-')) return isTrained('Biceps');
-    if (id.startsWith('triceps-')) return isTrained('Triceps');
-    if (id.startsWith('forearm-')) {
-      return (
-        isTrained('Forearms') ||
-        trainedFrontSubParts.includes('Forearms') ||
-        trainedBackSubParts.includes('Forearms')
-      );
-    }
-    // Core
-    if (id.startsWith('abs-') || id.startsWith('serratus-')) {
-      return isFrontPartTrained('Abs', 'Core', ['Abs', 'Obliques']);
-    }
-    if (id.startsWith('obliques-')) {
-      return isFrontPartTrained('Obliques', 'Core', ['Abs', 'Obliques']);
-    }
-    // Legs & Glutes
-    if (id.startsWith('quads-') || id.startsWith('adductors-')) return isTrained('Quads');
-    if (id.startsWith('hamstrings-')) return isTrained('Hamstrings');
-    if (id.startsWith('gluteus-')) {
-      return isTrained('Glutes') || trainedBackSubParts.includes('Glutes');
-    }
-    if (id.startsWith('calves-')) return isTrained('Calves');
-    return false;
+
+    return items;
+  }, [trainedMuscles, trainedFrontSubParts, trainedBackSubParts, selectedMuscle]);
+
+  const handleRbhClick = ({ muscle }) => {
+    const group = RBH_TO_GROUP[muscle];
+    if (!group) return;
+    setHoveredMuscleName(RBH_LABELS[muscle] || group);
+    handleTap(group);
   };
-
-  const getMuscleGroupForPath = (id) => {
-    if (id.startsWith('chest-')) return 'Chest';
-    if (id.startsWith('shoulder-') || id.startsWith('deltoid-rear-')) return 'Shoulders';
-    if (id.startsWith('traps-')) return 'Traps';
-    if (id.startsWith('lats-') || id.startsWith('lower-back-')) return 'Back';
-    if (id.startsWith('biceps-')) return 'Biceps';
-    if (id.startsWith('triceps-')) return 'Triceps';
-    if (id.startsWith('forearm-')) return 'Forearms';
-    if (id.startsWith('abs-') || id.startsWith('obliques-') || id.startsWith('serratus-')) return 'Core';
-    if (id.startsWith('quads-') || id.startsWith('adductors-')) return 'Quads';
-    if (id.startsWith('hamstrings-')) return 'Hamstrings';
-    if (id.startsWith('gluteus-')) return 'Glutes';
-    if (id.startsWith('calves-')) return 'Calves';
-    return null;
-  };
-
-  const renderAnatomicalPaths = (musclesList) =>
-    musclesList.map((m) => {
-      const group = getMuscleGroupForPath(m.id);
-      const trained = group ? isMusclePathTrained(m.id) : false;
-      const selected = group ? isSelected(group) : false;
-
-      if (!group) {
-        return (
-          <path
-            key={m.id}
-            d={m.path}
-            fill="#1B1F2A"
-            stroke="#2A303D"
-            strokeWidth={0.18}
-            strokeLinejoin="round"
-            aria-label={m.name}
-          />
-        );
-      }
-
-      return (
-        <path
-          key={m.id}
-          d={m.path}
-          fill={selected ? 'url(#activeMuscleGrad)' : trained ? 'url(#trainedFiberGrad)' : '#1B1F2A'}
-          stroke={selected ? '#FDBA74' : trained ? '#F97316' : '#2A303D'}
-          strokeWidth={selected ? 0.35 : 0.22}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-          className="cursor-pointer transition-[fill,stroke,opacity] duration-200 ease-athletic hover:opacity-85 active:opacity-75"
-          onMouseEnter={() => setHoveredMuscleName(m.name)}
-          onMouseLeave={() => setHoveredMuscleName('')}
-          onClick={() => {
-            setHoveredMuscleName(m.name);
-            handleTap(group);
-          }}
-          aria-label={m.name}
-        >
-          <title>{m.name}</title>
-        </path>
-      );
-    });
 
   return (
     <section
@@ -526,25 +543,19 @@ export default function BodyMapSVG({
                 <span className="text-[11px] font-medium text-[#949BA8] mb-1.5">
                   Front
                 </span>
-                <svg
-                  viewBox="0 0 35 93"
-                  className={`w-full select-none ${showThreeHumans ? 'max-w-[96px] h-40 sm:h-48' : 'max-w-[126px] h-48 sm:h-56'}`}
-                  role="img"
-                  aria-label="Front human anatomical muscle map"
-                >
-                  <defs>
-                    <linearGradient id="trainedFiberGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#FB923C" stopOpacity="0.95" />
-                      <stop offset="55%" stopColor="#F97316" stopOpacity="0.8" />
-                      <stop offset="100%" stopColor="#C2410C" stopOpacity="0.65" />
-                    </linearGradient>
-                    <linearGradient id="activeMuscleGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="#FDBA74" />
-                      <stop offset="100%" stopColor="#F97316" />
-                    </linearGradient>
-                  </defs>
-                  {renderAnatomicalPaths(FRONT_MUSCLES)}
-                </svg>
+                <Model
+                  type="anterior"
+                  data={rbhData}
+                  bodyColor="var(--rbh-base)"
+                  highlightedColors={['var(--rbh-highlight)', 'var(--rbh-active)']}
+                  onClick={handleRbhClick}
+                  style={{ width: showThreeHumans ? '96px' : '128px' }}
+                  svgStyle={{
+                    width: '100%',
+                    height: showThreeHumans ? '160px' : '208px',
+                    cursor: 'pointer',
+                  }}
+                />
               </div>
 
               {/* BACK Figure */}
@@ -552,21 +563,19 @@ export default function BodyMapSVG({
                 <span className="text-[11px] font-medium text-[#949BA8] mb-1.5">
                   Back
                 </span>
-                <svg
-                  viewBox="37 0 35 93"
-                  className={`w-full select-none ${showThreeHumans ? 'max-w-[96px] h-40 sm:h-48' : 'max-w-[126px] h-48 sm:h-56'}`}
-                  role="img"
-                  aria-label="Back human anatomical muscle map"
-                >
-                  <defs>
-                    <linearGradient id="trainedFiberGradBack" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#FB923C" stopOpacity="0.95" />
-                      <stop offset="55%" stopColor="#F97316" stopOpacity="0.8" />
-                      <stop offset="100%" stopColor="#C2410C" stopOpacity="0.65" />
-                    </linearGradient>
-                  </defs>
-                  {renderAnatomicalPaths(BACK_MUSCLES)}
-                </svg>
+                <Model
+                  type="posterior"
+                  data={rbhData}
+                  bodyColor="var(--rbh-base)"
+                  highlightedColors={['var(--rbh-highlight)', 'var(--rbh-active)']}
+                  onClick={handleRbhClick}
+                  style={{ width: showThreeHumans ? '96px' : '128px' }}
+                  svgStyle={{
+                    width: '100%',
+                    height: showThreeHumans ? '160px' : '208px',
+                    cursor: 'pointer',
+                  }}
+                />
               </div>
 
               {/* 3rd Human: RUNNER Figure when both Strength + Cardio are logged */}

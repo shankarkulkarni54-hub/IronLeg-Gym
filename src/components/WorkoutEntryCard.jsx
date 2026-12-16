@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import {
   Copy,
   Plus,
@@ -167,12 +168,10 @@ export default function WorkoutEntryCard({
 
   return (
     <article
-      className={`transition-[background-color,border-color] duration-150 ease-athletic rounded-2xl p-4 ${
+      className={`transition-[background-color,box-shadow] duration-150 ease-athletic rounded-2xl p-4 ${
         isExpanded
-          ? 'bg-[#14171F] border border-[#F97316]/50'
-          : isTop
-            ? 'surface-card border-l-4 border-l-[#F97316]'
-            : 'surface-card'
+          ? 'surface-card ring-1 ring-white/15'
+          : 'surface-card'
       }`}
     >
       {/* Unified Single-Column Card Header */}
@@ -188,21 +187,21 @@ export default function WorkoutEntryCard({
             <EquipIcon className="w-4 h-4" />
           </div>
 
-          <div className="min-w-0 flex-1">
+          <motion.div layout="position" className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               {isTop && (
-                <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-[#F97316] text-[9px] font-extrabold uppercase tracking-wider shrink-0">
+                <span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-[#F97316] text-[9px] font-extrabold uppercase tracking-wider shrink-0 whitespace-nowrap">
                   Latest
                 </span>
               )}
               {isPR && (
-                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9px] font-extrabold uppercase shrink-0">
+                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9px] font-extrabold uppercase shrink-0 whitespace-nowrap">
                   <Trophy className="w-2.5 h-2.5" />
                   PR
                 </span>
               )}
               {tracking === 'weight_reps' && best1RM > 0 && (
-                <span className="font-mono-nums text-[10px] font-semibold text-[#949BA8]">
+                <span className="font-mono-nums text-[10px] font-semibold text-[#949BA8] whitespace-nowrap">
                   1RM {best1RM}kg
                 </span>
               )}
@@ -210,24 +209,26 @@ export default function WorkoutEntryCard({
             <h3 className="text-[15px] font-bold text-[#F5F5F7] leading-snug mt-0.5 break-words">
               {entry.exerciseName}
             </h3>
-          </div>
+          </motion.div>
         </button>
 
         <div className="flex items-center gap-1 shrink-0 pt-0.5">
           {isExpanded && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={() => onDeleteEntry(entry.id)}
-              className="w-9 h-9 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer active:scale-95 transition-colors"
+              className="w-11 h-11 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer transition-colors"
               aria-label="Remove exercise"
             >
               <Trash2 className="w-4 h-4" />
-            </button>
+            </motion.button>
           )}
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.94 }}
             onClick={() => setIsExpanded((v) => !v)}
-            className="w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#F5F5F7] flex items-center justify-center cursor-pointer active:scale-95 transition-transform duration-150 ease-athletic"
+            className="w-11 h-11 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-[#F5F5F7] flex items-center justify-center cursor-pointer transition-colors"
             aria-label={isExpanded ? 'Collapse exercise' : 'Expand exercise'}
           >
             <ChevronDown
@@ -235,7 +236,7 @@ export default function WorkoutEntryCard({
                 isExpanded ? 'rotate-180' : ''
               }`}
             />
-          </button>
+          </motion.button>
         </div>
       </div>
 
@@ -283,33 +284,54 @@ export default function WorkoutEntryCard({
       </button>
 
       {/* Expanded Drawer */}
+      <AnimatePresence initial={false}>
       {isExpanded && (
-        <div className="animate-panel-enter mt-3 pt-3 border-t border-white/[0.08] space-y-3">
+        <motion.div
+          initial={{ opacity: 0, y: -4, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -4, scale: 0.985 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="mt-3 pt-3 border-t border-white/[0.08] space-y-3"
+        >
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="inline-flex rounded-full bg-[#090A0D] p-0.5 border border-white/10">
+            <div className="relative inline-flex rounded-full bg-[#090A0D] p-0.5 border border-white/10">
               <button
                 type="button"
                 onClick={() => setMode('sets')}
-                className={`flex items-center gap-1 px-3 h-8 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`relative flex items-center gap-1 px-3 h-8 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                   mode === 'sets'
-                    ? 'bg-[#F97316] text-[#090A0D]'
+                    ? 'text-[#090A0D]'
                     : 'text-[#949BA8] hover:text-[#F5F5F7]'
                 }`}
               >
-                <ListOrdered className="w-3.5 h-3.5" />
-                Set-by-Set
+                {mode === 'sets' && (
+                  <motion.div
+                    layoutId={`mode-pill-${entry.id}`}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
+                    className="absolute inset-0 rounded-full bg-[#F97316]"
+                  />
+                )}
+                <ListOrdered className="relative z-10 w-3.5 h-3.5" />
+                <span className="relative z-10">Set-by-Set</span>
               </button>
               <button
                 type="button"
                 onClick={() => setMode('quick')}
-                className={`flex items-center gap-1 px-3 h-8 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
+                className={`relative flex items-center gap-1 px-3 h-8 rounded-full text-[11px] font-bold cursor-pointer transition-colors ${
                   mode === 'quick'
-                    ? 'bg-[#F97316] text-[#090A0D]'
+                    ? 'text-[#090A0D]'
                     : 'text-[#949BA8] hover:text-[#F5F5F7]'
                 }`}
               >
-                <Zap className="w-3.5 h-3.5" />
-                Quick
+                {mode === 'quick' && (
+                  <motion.div
+                    layoutId={`mode-pill-${entry.id}`}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34, mass: 0.8 }}
+                    className="absolute inset-0 rounded-full bg-[#F97316]"
+                  />
+                )}
+                <Zap className="relative z-10 w-3.5 h-3.5" />
+                <span className="relative z-10">Quick</span>
               </button>
             </div>
 
@@ -345,17 +367,26 @@ export default function WorkoutEntryCard({
             </div>
           </div>
 
+          <AnimatePresence initial={false}>
           {showHowTo && (
-            <ExerciseDemoPanel
-              exercise={{
-                name: entry.exerciseName,
-                muscleGroup: entry.muscleGroup,
-                equipment: equipmentLabel,
-                trackingType: tracking,
-                formCues: entry.formCues || [],
-              }}
-            />
+            <motion.div
+              initial={{ opacity: 0, y: -4, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4, scale: 0.985 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <ExerciseDemoPanel
+                exercise={{
+                  name: entry.exerciseName,
+                  muscleGroup: entry.muscleGroup,
+                  equipment: equipmentLabel,
+                  trackingType: tracking,
+                  formCues: entry.formCues || [],
+                }}
+              />
+            </motion.div>
           )}
+          </AnimatePresence>
 
           {mode === 'quick' ? (
             <div className="bg-[#090A0D] border border-white/10 rounded-xl p-3 space-y-3">
@@ -653,8 +684,9 @@ export default function WorkoutEntryCard({
               </button>
             </div>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </article>
   );
 }
