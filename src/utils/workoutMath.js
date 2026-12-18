@@ -317,3 +317,86 @@ export function generateId() {
   }
   return 'id-' + Math.random().toString(36).slice(2, 11) + '-' + Date.now().toString(36);
 }
+
+export function parseSpokenSets(transcript = '', trackingType = 'weight_reps') {
+  const raw = String(transcript || '')
+    .toLowerCase()
+    .replace(/\b(slash|by|for|of|into)\b/g, ' / ')
+    .replace(/\b(kgs?|kilograms?|reps?|repetitions?|seconds?|secs?|and)\b/g, ' ')
+    .replace(/(\d)\s*[x×*]\s*(\d)/g, '$1 / $2')
+    .replace(/,/g, ' ')
+    .trim();
+
+  const nums = (raw.match(/\d+(?:\.\d+)?/g) || [])
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n >= 0);
+
+  if (nums.length === 0) return [];
+
+  if (trackingType === 'timed_hold' || trackingType === 'reps_only') {
+    return nums
+      .filter((n) => n > 0)
+      .slice(0, 20)
+      .map((n) => ({
+        id: generateId(),
+        type: 'N',
+        weight: 0,
+        reps: Math.round(n),
+        distance: 0,
+        completed: false,
+      }));
+  }
+
+  if (trackingType === 'hiit_interval' || trackingType === 'duration_distance') {
+    const sets = [];
+    if (nums.length === 1) {
+      sets.push({
+        id: generateId(),
+        type: 'N',
+        weight: 0,
+        reps: Math.round(nums[0]),
+        distance: trackingType === 'hiit_interval' ? 30 : 0,
+        completed: false,
+      });
+    } else {
+      for (let i = 0; i + 1 < nums.length && sets.length < 20; i += 2) {
+        sets.push({
+          id: generateId(),
+          type: 'N',
+          weight: 0,
+          reps: Math.round(nums[i]),
+          distance: nums[i + 1],
+          completed: false,
+        });
+      }
+      if (nums.length % 2 === 1 && sets.length < 20) {
+        sets.push({
+          id: generateId(),
+          type: 'N',
+          weight: 0,
+          reps: Math.round(nums[nums.length - 1]),
+          distance: trackingType === 'hiit_interval' ? 30 : 0,
+          completed: false,
+        });
+      }
+    }
+    return sets;
+  }
+
+  const sets = [];
+  for (let i = 0; i + 1 < nums.length && sets.length < 20; i += 2) {
+    const weight = nums[i];
+    const reps = Math.round(nums[i + 1]);
+    if (reps > 0) {
+      sets.push({
+        id: generateId(),
+        type: 'N',
+        weight,
+        reps,
+        distance: 0,
+        completed: false,
+      });
+    }
+  }
+  return sets;
+}

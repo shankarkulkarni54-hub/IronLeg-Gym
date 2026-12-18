@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Copy,
@@ -13,6 +13,9 @@ import {
   Cable,
   Cpu,
   User,
+  Mic,
+  Undo2,
+  X,
 } from 'lucide-react';
 import {
   calcEntryBest1RM,
@@ -20,6 +23,7 @@ import {
   calcEntryVolume,
   findPreviousExerciseSession,
   generateId,
+  parseSpokenSets,
 } from '../utils/workoutMath';
 import {
   inferEquipmentFromName,
@@ -78,6 +82,19 @@ export default function WorkoutEntryCard({
   const [mode, setMode] = useState('sets');
   const [isExpanded, setIsExpanded] = useState(false);
   const [showHowTo, setShowHowTo] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState(null);
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore stop errors
+      }
+    };
+  }, []);
 
   const tracking = inferTrackingType(entry.exerciseName, entry.trackingType);
   const firstSet = entry.sets[0] || {
@@ -166,6 +183,123 @@ export default function WorkoutEntryCard({
     onUpdateEntry({ ...entry, sets: filtered, updatedAt: new Date().toISOString() });
   };
 
+  const handleVoiceToggle = () => {
+    if (voiceListening) {
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setVoiceListening(false);
+      setVoiceMessage(null);
+      return;
+    }
+
+    const SpeechRecognition =
+      typeof window !== 'undefined' &&
+      (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+    if (!SpeechRecognition) {
+      setVoiceMessage({
+        kind: 'error',
+        text: 'Voice logging requires Chrome on Android or desktop.',
+      });
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      recognitionRef.current = recognition;
+
+      setVoiceListening(true);
+      setVoiceMessage({
+        kind: 'listening',
+        text:
+          tracking === 'timed_hold'
+            ? 'Listening... say 45 45 60'
+            : tracking === 'hiit_interval'
+              ? 'Listening... say 30/30 30/30'
+              : 'Listening... say 10/12 15/10',
+      });
+
+      recognition.onresult = (event) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript || '';
+        const parsedSets = parseSpokenSets(transcript, tracking);
+        setVoiceListening(false);
+
+        if (parsedSets.length === 0) {
+          setVoiceMessage({
+            kind: 'error',
+            text: transcript
+              ? `Heard "${transcript}" — say numbers like 10/12 15/10`
+              : 'Did not catch any numbers — try again.',
+          });
+          return;
+        }
+
+        const prevSets = entry.sets;
+        onUpdateEntry({
+          ...entry,
+          sets: parsedSets,
+          updatedAt: new Date().toISOString(),
+        });
+        setMode('sets');
+        setVoiceMessage({
+          kind: 'success',
+          text: `Logged ${parsedSets.length} ${
+            tracking === 'hiit_interval'
+              ? parsedSets.length === 1
+                ? 'round'
+                : 'rounds'
+              : parsedSets.length === 1
+                ? 'set'
+                : 'sets'
+          }`,
+          undoSets: prevSets,
+        });
+      };
+
+      recognition.onerror = (event) => {
+        setVoiceListening(false);
+        const errCode = event?.error || '';
+        setVoiceMessage({
+          kind: 'error',
+          text:
+            errCode === 'not-allowed'
+              ? 'Microphone permission denied.'
+              : errCode === 'no-speech'
+                ? 'No speech detected — tap mic and try again.'
+                : 'Voice recognition unavailable — try again.',
+        });
+      };
+
+      recognition.onend = () => {
+        setVoiceListening(false);
+      };
+
+      recognition.start();
+    } catch {
+      setVoiceListening(false);
+      setVoiceMessage({
+        kind: 'error',
+        text: 'Could not start microphone.',
+      });
+    }
+  };
+
+  const handleVoiceUndo = () => {
+    if (!voiceMessage?.undoSets) return;
+    onUpdateEntry({
+      ...entry,
+      sets: voiceMessage.undoSets,
+      updatedAt: new Date().toISOString(),
+    });
+    setVoiceMessage(null);
+  };
+
   return (
     <article
       className={`transition-[background-color,box-shadow] duration-150 ease-athletic rounded-2xl p-4 ${
@@ -214,15 +348,34 @@ export default function WorkoutEntryCard({
 
         <div className="flex items-center gap-1 shrink-0 pt-0.5">
           {isExpanded && (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.94 }}
-              onClick={() => onDeleteEntry(entry.id)}
-              className="w-11 h-11 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer transition-colors"
-              aria-label="Remove exercise"
-            >
-              <Trash2 className="w-4 h-4" />
-            </motion.button>
+            <>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={handleVoiceToggle}
+                aria-label={voiceListening ? 'Stop voice logging' : 'Voice log sets'}
+                title={voiceListening ? 'Stop listening' : 'Speak sets (e.g. 10/12 15/10)'}
+                className={`relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                  voiceListening
+                    ? 'bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/45'
+                    : 'bg-white/[0.04] hover:bg-white/[0.08] text-[#F97316]'
+                }`}
+              >
+                {voiceListening && (
+                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                )}
+                <Mic className="w-4 h-4" strokeWidth={1.75} />
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => onDeleteEntry(entry.id)}
+                className="w-11 h-11 rounded-full text-[#949BA8] hover:text-rose-400 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer transition-colors"
+                aria-label="Remove exercise"
+              >
+                <Trash2 className="w-4 h-4" />
+              </motion.button>
+            </>
           )}
           <motion.button
             type="button"
@@ -293,6 +446,54 @@ export default function WorkoutEntryCard({
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="mt-3 pt-3 border-t border-white/[0.08] space-y-3"
         >
+          <AnimatePresence initial={false}>
+            {voiceMessage && (
+              <motion.div
+                initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                  voiceMessage.kind === 'listening'
+                    ? 'bg-rose-500/10 border-rose-500/30 text-[#F5F5F7]'
+                    : voiceMessage.kind === 'success'
+                      ? 'bg-[#181B23] border-white/10 text-[#F5F5F7]'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {voiceMessage.kind === 'listening' && (
+                    <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                  )}
+                  <span className="truncate font-medium">{voiceMessage.text}</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {voiceMessage.kind === 'success' && voiceMessage.undoSets && (
+                    <button
+                      type="button"
+                      onClick={handleVoiceUndo}
+                      className="px-2 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-[#F97316] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Undo2 className="w-3 h-3" />
+                      Undo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (voiceListening) handleVoiceToggle();
+                      else setVoiceMessage(null);
+                    }}
+                    aria-label="Dismiss voice status"
+                    className="w-6 h-6 rounded-full text-[#949BA8] hover:text-[#F5F5F7] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="relative inline-flex rounded-full bg-[#090A0D] p-0.5 border border-white/10">
               <button
