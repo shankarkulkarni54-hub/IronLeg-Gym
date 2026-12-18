@@ -515,8 +515,9 @@ export default function App() {
             distance: 30,
             completed: false,
           }))
-        : [
-            {
+        : Array.from(
+            { length: resolvedTracking === 'duration_distance' ? 1 : 3 },
+            () => ({
               id: generateId(),
               type: 'N',
               weight: resolvedTracking === 'weight_reps' ? 20 : 0,
@@ -528,8 +529,8 @@ export default function App() {
                     : 10,
               distance: 0,
               completed: false,
-            },
-          ];
+            })
+          );
 
     const newEntry = {
       id: generateId(),
