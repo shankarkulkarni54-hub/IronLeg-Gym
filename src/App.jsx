@@ -1423,7 +1423,7 @@ export default function App() {
                       {visibleEntries.map((entry, idx) => (
                         <motion.div
                           key={entry.id}
-                          layout
+                          layout="position"
                           initial={{ opacity: 0, y: 6, scale: 0.985 }}
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{

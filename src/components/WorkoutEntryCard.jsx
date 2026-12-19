@@ -393,59 +393,108 @@ export default function WorkoutEntryCard({
         </div>
       </div>
 
-      {/* Consistent Summary Footer on Every Card */}
-      <button
-        type="button"
-        onClick={() => setIsExpanded((v) => !v)}
-        className="mt-2.5 w-full px-3 py-2 rounded-xl bg-[#090A0D]/75 border border-white/[0.06] flex items-center justify-between gap-2 text-left cursor-pointer hover:border-white/15 transition-colors"
-      >
-        <div className="flex items-center gap-1.5 text-[11px] text-[#949BA8] min-w-0">
-          <span className="text-[#F5F5F7]/85 font-semibold">{entry.muscleGroup}</span>
-          <span>•</span>
-          <span>{equipmentLabel}</span>
-        </div>
+      {/* Consistent Summary Footer on Every Card + Direct How-to Toggle */}
+      <div className="mt-2.5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setIsExpanded((v) => !v)}
+          className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#090A0D]/75 border border-white/[0.06] flex items-center justify-between gap-2 text-left cursor-pointer hover:border-white/15 transition-colors"
+        >
+          <div className="flex items-center gap-1.5 text-[11px] text-[#949BA8] min-w-0 truncate">
+            <span className="text-[#F5F5F7]/85 font-semibold shrink-0">{entry.muscleGroup}</span>
+            <span className="shrink-0">•</span>
+            <span className="truncate">{equipmentLabel}</span>
+          </div>
 
-        <div className="font-mono-nums text-[11px] font-bold text-[#F5F5F7] shrink-0 whitespace-nowrap">
-          {tracking === 'hiit_interval' ? (
-            <>
-              {entry.sets.length} {entry.sets.length === 1 ? 'round' : 'rounds'}
-              {entry.sets[0]
-                ? ` • ${Number(entry.sets[0].reps) || 30}s / ${Number(entry.sets[0].distance) || 30}s`
-                : ''}
-            </>
-          ) : tracking === 'timed_hold' ? (
-            <>
-              {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'}
-              {entry.sets[0]?.reps ? ` • ${entry.sets[0].reps}s` : ''}
-            </>
-          ) : tracking === 'duration_distance' ? (
-            <>
-              {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'}
-              {entry.sets[0]?.reps ? ` • ${entry.sets[0].reps} min` : ''}
-              {entry.sets[0]?.distance ? ` • ${entry.sets[0].distance} km` : ''}
-            </>
-          ) : (
-            <>
-              {entry.sets.length} sets
-              {tracking === 'weight_reps' && maxWeight > 0 ? ` • ${maxWeight}kg` : ''}
-              {tracking === 'weight_reps' && volume > 0
-                ? ` • ${Math.round(volume).toLocaleString()} kg`
-                : ''}
-            </>
-          )}
-        </div>
-      </button>
+          <div className="font-mono-nums text-[11px] font-bold text-[#F5F5F7] shrink-0 whitespace-nowrap">
+            {tracking === 'hiit_interval' ? (
+              <>
+                {entry.sets.length} {entry.sets.length === 1 ? 'round' : 'rounds'}
+                {entry.sets[0]
+                  ? ` • ${Number(entry.sets[0].reps) || 30}s / ${Number(entry.sets[0].distance) || 30}s`
+                  : ''}
+              </>
+            ) : tracking === 'timed_hold' ? (
+              <>
+                {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'}
+                {entry.sets[0]?.reps ? ` • ${entry.sets[0].reps}s` : ''}
+              </>
+            ) : tracking === 'duration_distance' ? (
+              <>
+                {entry.sets.length} {entry.sets.length === 1 ? 'set' : 'sets'}
+                {entry.sets[0]?.reps ? ` • ${entry.sets[0].reps} min` : ''}
+                {entry.sets[0]?.distance ? ` • ${entry.sets[0].distance} km` : ''}
+              </>
+            ) : (
+              <>
+                {entry.sets.length} sets
+                {tracking === 'weight_reps' && maxWeight > 0 ? ` • ${maxWeight}kg` : ''}
+                {tracking === 'weight_reps' && volume > 0
+                  ? ` • ${Math.round(volume).toLocaleString()} kg`
+                  : ''}
+              </>
+            )}
+          </div>
+        </button>
 
-      {/* Expanded Drawer */}
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.95 }}
+          onClick={() => setShowHowTo((v) => !v)}
+          aria-expanded={showHowTo}
+          className={`shrink-0 h-[34px] px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+            showHowTo
+              ? 'bg-[#181B23] border-orange-500/45 text-[#F97316]'
+              : 'bg-[#090A0D]/75 border-white/[0.06] text-[#949BA8] hover:text-[#F5F5F7] hover:border-white/15'
+          }`}
+        >
+          How-to
+          <ChevronDown
+            className={`w-3.5 h-3.5 transition-transform duration-200 ease-athletic ${
+              showHowTo ? 'rotate-180' : ''
+            }`}
+          />
+        </motion.button>
+      </div>
+
+      {/* Collapsible How-to Demo (accessible whether card is collapsed or expanded) */}
+      <AnimatePresence initial={false}>
+        {showHowTo && (
+          <motion.div
+            key="howto-drawer"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="pt-2">
+              <ExerciseDemoPanel
+                exercise={{
+                  name: entry.exerciseName,
+                  muscleGroup: entry.muscleGroup,
+                  equipment: equipmentLabel,
+                  trackingType: tracking,
+                  formCues: entry.formCues || [],
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Expanded Drawer (smooth height collapse with overflow clipping) */}
       <AnimatePresence initial={false}>
       {isExpanded && (
         <motion.div
-          initial={{ opacity: 0, y: -4, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -4, scale: 0.985 }}
-          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-3 pt-3 border-t border-white/[0.08] space-y-3"
+          key="sets-drawer"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="overflow-hidden"
         >
+        <div className="mt-3 pt-3 border-t border-white/[0.08] space-y-3">
           <AnimatePresence initial={false}>
             {voiceMessage && (
               <motion.div
@@ -536,58 +585,18 @@ export default function WorkoutEntryCard({
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            {prevSession && (
               <button
                 type="button"
-                onClick={() => setShowHowTo((v) => !v)}
-                aria-expanded={showHowTo}
-                className={`flex items-center gap-1 px-2.5 h-8 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
-                  showHowTo
-                    ? 'bg-[#181B23] border-orange-500/45 text-[#F97316]'
-                    : 'bg-[#090A0D] border-white/10 text-[#949BA8] hover:text-[#F5F5F7]'
-                }`}
+                onClick={handleCopyLast}
+                className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#090A0D] border border-white/10 text-[11px] font-bold text-orange-300 hover:border-orange-500/40 cursor-pointer active:scale-95 transition-transform"
+                title={`Copy sets from ${prevSession.date}`}
               >
-                How-to
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 ease-athletic ${
-                    showHowTo ? 'rotate-180' : ''
-                  }`}
-                />
+                <Copy className="w-3.5 h-3.5" />
+                Copy Last
               </button>
-              {prevSession && (
-                <button
-                  type="button"
-                  onClick={handleCopyLast}
-                  className="flex items-center gap-1.5 px-3 h-8 rounded-full bg-[#090A0D] border border-white/10 text-[11px] font-bold text-orange-300 hover:border-orange-500/40 cursor-pointer active:scale-95 transition-transform"
-                  title={`Copy sets from ${prevSession.date}`}
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  Copy Last
-                </button>
-              )}
-            </div>
+            )}
           </div>
-
-          <AnimatePresence initial={false}>
-          {showHowTo && (
-            <motion.div
-              initial={{ opacity: 0, y: -4, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -4, scale: 0.985 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <ExerciseDemoPanel
-                exercise={{
-                  name: entry.exerciseName,
-                  muscleGroup: entry.muscleGroup,
-                  equipment: equipmentLabel,
-                  trackingType: tracking,
-                  formCues: entry.formCues || [],
-                }}
-              />
-            </motion.div>
-          )}
-          </AnimatePresence>
 
           {mode === 'quick' ? (
             <div className="bg-[#090A0D] border border-white/10 rounded-xl p-3 space-y-3">
@@ -885,6 +894,7 @@ export default function WorkoutEntryCard({
               </button>
             </div>
           )}
+        </div>
         </motion.div>
       )}
       </AnimatePresence>
