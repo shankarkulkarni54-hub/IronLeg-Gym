@@ -52,10 +52,131 @@ export function formatSupabaseError(err) {
   return parts.length > 0 ? parts.join(' — ') : 'Unknown Supabase error';
 }
 
+export const DEFAULT_PROFILES = [
+  { id: 'shankar', name: 'Shankar' },
+  { id: 'akshata', name: 'Akshata' },
+];
+
+const ACTIVE_PROFILE_KEY = 'ironleg_active_profile';
+const PROFILES_LIST_KEY = 'ironleg_profiles_v1';
+
 const STORAGE_KEYS = {
   LOGS: 'ironleg_workout_logs_v1',
   CUSTOM_EXERCISES: 'ironleg_custom_exercises_v1',
+  HEALTH_INTEL: 'ironleg_health_intel_v1',
+  COACH_PLAN: 'ironleg_active_coach_plan',
 };
+
+function sanitizeProfileId(raw) {
+  return (
+    String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'shankar'
+  );
+}
+
+export function loadProfiles() {
+  try {
+    const raw = localStorage.getItem(PROFILES_LIST_KEY);
+    if (!raw) return DEFAULT_PROFILES;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_PROFILES;
+    const cleaned = parsed
+      .filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string')
+      .map((p) => ({ id: sanitizeProfileId(p.id), name: p.name.trim() || p.id }));
+    return cleaned.length > 0 ? cleaned : DEFAULT_PROFILES;
+  } catch {
+    return DEFAULT_PROFILES;
+  }
+}
+
+export function saveProfiles(profiles) {
+  try {
+    localStorage.setItem(PROFILES_LIST_KEY, JSON.stringify(profiles));
+  } catch (e) {
+    console.warn('Failed to save profiles list', e);
+  }
+}
+
+export function getActiveProfileId() {
+  try {
+    const saved = localStorage.getItem(ACTIVE_PROFILE_KEY);
+    if (saved) return sanitizeProfileId(saved);
+    return 'shankar';
+  } catch {
+    return 'shankar';
+  }
+}
+
+export function setActiveProfileId(profileId) {
+  const cleanId = sanitizeProfileId(profileId);
+  try {
+    localStorage.setItem(ACTIVE_PROFILE_KEY, cleanId);
+  } catch (e) {
+    console.warn('Failed to save active profile', e);
+  }
+  return cleanId;
+}
+
+export function createProfileId(name) {
+  return sanitizeProfileId(name || `profile-${Date.now().toString(36)}`);
+}
+
+function getProfileStorageKey(profileId, baseKey) {
+  const id = sanitizeProfileId(profileId || getActiveProfileId());
+  return `ironleg_${id}_${baseKey}`;
+}
+
+function readProfileItem(profileId, baseKey) {
+  const id = sanitizeProfileId(profileId || getActiveProfileId());
+  const namespacedKey = getProfileStorageKey(id, baseKey);
+  const value = localStorage.getItem(namespacedKey);
+  if (value !== null) return value;
+  // Safe zero-loss fallback for existing Shankar data
+  if (id === 'shankar') {
+    return localStorage.getItem(baseKey);
+  }
+  return null;
+}
+
+function writeProfileItem(profileId, baseKey, value) {
+  const id = sanitizeProfileId(profileId || getActiveProfileId());
+  const namespacedKey = getProfileStorageKey(id, baseKey);
+  localStorage.setItem(namespacedKey, value);
+}
+
+export function loadStoredCoachPlanForProfile(profileId = getActiveProfileId()) {
+  try {
+    const raw = readProfileItem(profileId, STORAGE_KEYS.COACH_PLAN);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.exercises) || parsed.exercises.length === 0) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredCoachPlanForProfile(plan, profileId = getActiveProfileId()) {
+  try {
+    const id = sanitizeProfileId(profileId || getActiveProfileId());
+    const key = getProfileStorageKey(id, STORAGE_KEYS.COACH_PLAN);
+    if (!plan || !Array.isArray(plan.exercises) || plan.exercises.length === 0) {
+      localStorage.removeItem(key);
+      if (id === 'shankar') {
+        localStorage.removeItem(STORAGE_KEYS.COACH_PLAN);
+      }
+    } else {
+      localStorage.setItem(key, JSON.stringify(plan));
+    }
+  } catch (e) {
+    console.warn('Failed to persist active coach plan', e);
+  }
+}
 
 function freshUuid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -97,9 +218,9 @@ export function dedupeDayEntries(entries = []) {
   return { deduped: Array.from(byName.values()), duplicateIds };
 }
 
-export function loadLocalLogs() {
+export function loadLocalLogs(profileId = getActiveProfileId()) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.LOGS);
+    const raw = readProfileItem(profileId, STORAGE_KEYS.LOGS);
     const parsed = raw ? JSON.parse(raw) : {};
     const seenIds = new Set();
     let mutated = false;
@@ -119,24 +240,24 @@ export function loadLocalLogs() {
         mutated = true;
       }
     }
-    if (mutated) saveLocalLogs(parsed);
+    if (mutated) saveLocalLogs(parsed, profileId);
     return parsed;
   } catch {
     return {};
   }
 }
 
-export function saveLocalLogs(logsByDate) {
+export function saveLocalLogs(logsByDate, profileId = getActiveProfileId()) {
   try {
-    localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logsByDate));
+    writeProfileItem(profileId, STORAGE_KEYS.LOGS, JSON.stringify(logsByDate));
   } catch (e) {
     console.warn('Failed to save logs to localStorage', e);
   }
 }
 
-export function loadLocalCustomExercises() {
+export function loadLocalCustomExercises(profileId = getActiveProfileId()) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_EXERCISES);
+    const raw = readProfileItem(profileId, STORAGE_KEYS.CUSTOM_EXERCISES);
     const parsed = raw ? JSON.parse(raw) : [];
     const seenIds = new Set();
     let mutated = false;
@@ -148,27 +269,31 @@ export function loadLocalCustomExercises() {
       }
       seenIds.add(ex.id);
     }
-    if (mutated) saveLocalCustomExercises(parsed);
+    if (mutated) saveLocalCustomExercises(parsed, profileId);
     return parsed;
   } catch {
     return [];
   }
 }
 
-export function saveLocalCustomExercises(exercises) {
+export function saveLocalCustomExercises(exercises, profileId = getActiveProfileId()) {
   try {
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(exercises));
+    writeProfileItem(profileId, STORAGE_KEYS.CUSTOM_EXERCISES, JSON.stringify(exercises));
   } catch (e) {
     console.warn('Failed to save custom exercises to localStorage', e);
   }
 }
 
-const HEALTH_INTEL_STORAGE_KEY = 'ironleg_health_intel_v1';
-const HEALTH_INTEL_ROW_ID = toValidUuid('ironleg-primary-health-intel');
+function getHealthIntelRowId(profileId = getActiveProfileId()) {
+  const id = sanitizeProfileId(profileId);
+  return id === 'shankar'
+    ? toValidUuid('ironleg-primary-health-intel')
+    : toValidUuid(`ironleg-health-intel-${id}`);
+}
 
-export function loadLocalHealthIntel() {
+export function loadLocalHealthIntel(profileId = getActiveProfileId()) {
   try {
-    const raw = localStorage.getItem(HEALTH_INTEL_STORAGE_KEY);
+    const raw = readProfileItem(profileId, STORAGE_KEYS.HEALTH_INTEL);
     if (!raw) {
       return { notes: [], constraintsText: '', normalizedConstraints: '', constraintsActive: true, updatedAt: null };
     }
@@ -185,20 +310,30 @@ export function loadLocalHealthIntel() {
   }
 }
 
-export function saveLocalHealthIntel(intel) {
+export function saveLocalHealthIntel(intel, profileId = getActiveProfileId()) {
   try {
-    localStorage.setItem(HEALTH_INTEL_STORAGE_KEY, JSON.stringify(intel));
+    writeProfileItem(profileId, STORAGE_KEYS.HEALTH_INTEL, JSON.stringify(intel));
   } catch (e) {
     console.warn('Failed to save health intel to localStorage', e);
   }
 }
 
-export async function syncHealthIntelToSupabase(intel) {
+function isMissingProfileColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code || '');
+  const msg = String(error.message || '').toLowerCase();
+  return code === '42703' || (msg.includes('profile_id') && (msg.includes('does not exist') || msg.includes('schema cache')));
+}
+
+export async function syncHealthIntelToSupabase(intel, profileId = getActiveProfileId()) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  const id = sanitizeProfileId(profileId);
+  const rowId = getHealthIntelRowId(id);
   try {
-    const { error } = await supabase.from('health_intel').upsert(
+    let { error } = await supabase.from('health_intel').upsert(
       {
-        id: HEALTH_INTEL_ROW_ID,
+        id: rowId,
+        profile_id: id,
         notes: intel?.notes || [],
         constraints_text: intel?.constraintsText || '',
         constraints_active: intel?.constraintsActive !== false,
@@ -206,6 +341,19 @@ export async function syncHealthIntelToSupabase(intel) {
       },
       { onConflict: 'id' }
     );
+    if (error && isMissingProfileColumnError(error) && id === 'shankar') {
+      const retry = await supabase.from('health_intel').upsert(
+        {
+          id: rowId,
+          notes: intel?.notes || [],
+          constraints_text: intel?.constraintsText || '',
+          constraints_active: intel?.constraintsActive !== false,
+          updated_at: intel?.updatedAt || new Date().toISOString(),
+        },
+        { onConflict: 'id' }
+      );
+      error = retry.error;
+    }
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -213,13 +361,15 @@ export async function syncHealthIntelToSupabase(intel) {
   }
 }
 
-export async function pullHealthIntelFromSupabase() {
+export async function pullHealthIntelFromSupabase(profileId = getActiveProfileId()) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  const id = sanitizeProfileId(profileId);
+  const rowId = getHealthIntelRowId(id);
   try {
     const { data, error } = await supabase
       .from('health_intel')
       .select('*')
-      .eq('id', HEALTH_INTEL_ROW_ID)
+      .eq('id', rowId)
       .maybeSingle();
     if (error) return { ok: false, error };
     if (!data) return { ok: true, intel: null };
@@ -237,7 +387,7 @@ export async function pullHealthIntelFromSupabase() {
   }
 }
 
-function mapEntryToWorkoutLogRow(entry) {
+function mapEntryToWorkoutLogRow(entry, profileId = getActiveProfileId(), includeProfileId = true) {
   const setsArr = Array.isArray(entry.sets) ? entry.sets : [];
   const firstSet = setsArr[0] || {};
   const maxWeight = setsArr.reduce(
@@ -246,6 +396,7 @@ function mapEntryToWorkoutLogRow(entry) {
   );
   return {
     id: toValidUuid(entry.id),
+    ...(includeProfileId ? { profile_id: sanitizeProfileId(profileId) } : {}),
     workout_date: entry.date,
     exercise_name: entry.exerciseName,
     muscle_group: entry.muscleGroup || 'Chest',
@@ -259,9 +410,10 @@ function mapEntryToWorkoutLogRow(entry) {
   };
 }
 
-function mapCustomExerciseToRow(exercise) {
+function mapCustomExerciseToRow(exercise, profileId = getActiveProfileId(), includeProfileId = true) {
   return {
     id: toValidUuid(exercise.id),
+    ...(includeProfileId ? { profile_id: sanitizeProfileId(profileId) } : {}),
     exercise_name: exercise.name,
     muscle_group: exercise.muscleGroup || 'Chest',
     equipment: exercise.equipment || null,
@@ -270,12 +422,22 @@ function mapCustomExerciseToRow(exercise) {
   };
 }
 
-export async function syncWorkoutEntryToSupabase(entry) {
+export async function syncWorkoutEntryToSupabase(entry, profileId = getActiveProfileId()) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  const id = sanitizeProfileId(profileId);
   try {
-    const { error } = await supabase
+    let { error } = await supabase
       .from('workout_logs')
-      .upsert(mapEntryToWorkoutLogRow(entry), { onConflict: 'id' });
+      .upsert(mapEntryToWorkoutLogRow(entry, id, true), { onConflict: 'id' });
+    if (error && isMissingProfileColumnError(error)) {
+      if (id !== 'shankar') {
+        return { ok: false, missingProfileColumn: true, error };
+      }
+      const retry = await supabase
+        .from('workout_logs')
+        .upsert(mapEntryToWorkoutLogRow(entry, id, false), { onConflict: 'id' });
+      error = retry.error;
+    }
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -297,12 +459,22 @@ export async function deleteWorkoutEntryFromSupabase(entryId) {
   }
 }
 
-export async function syncCustomExerciseToSupabase(exercise) {
+export async function syncCustomExerciseToSupabase(exercise, profileId = getActiveProfileId()) {
   if (!supabase || !navigator.onLine) return { ok: false, offline: true };
+  const id = sanitizeProfileId(profileId);
   try {
-    const { error } = await supabase
+    let { error } = await supabase
       .from('custom_exercises')
-      .upsert(mapCustomExerciseToRow(exercise), { onConflict: 'id' });
+      .upsert(mapCustomExerciseToRow(exercise, id, true), { onConflict: 'id' });
+    if (error && isMissingProfileColumnError(error)) {
+      if (id !== 'shankar') {
+        return { ok: false, missingProfileColumn: true, error };
+      }
+      const retry = await supabase
+        .from('custom_exercises')
+        .upsert(mapCustomExerciseToRow(exercise, id, false), { onConflict: 'id' });
+      error = retry.error;
+    }
     if (error) return { ok: false, error };
     return { ok: true };
   } catch (err) {
@@ -350,38 +522,63 @@ async function safeUpsertBatch(table, rows) {
 export async function pushAllLocalToSupabase({
   logsByDate = {},
   customExercises = [],
+  profileId = getActiveProfileId(),
 }) {
   if (!supabase || !navigator.onLine) {
     return { ok: false, offline: true };
   }
+  const id = sanitizeProfileId(profileId);
 
   try {
-    const rawLogRows = [];
-    for (const [dateKey, entries] of Object.entries(logsByDate)) {
-      if (!Array.isArray(entries)) continue;
-      entries.forEach((entry, idx) => {
-        if (!entry) return;
-        rawLogRows.push(
-          mapEntryToWorkoutLogRow({
-            ...entry,
-            id: entry.id || toValidUuid(entry.exerciseName, `${dateKey}-${idx}`),
-            date: entry.date || dateKey,
-          })
-        );
-      });
-    }
+    const buildRows = (includeProfileId) => {
+      const rawLogRows = [];
+      for (const [dateKey, entries] of Object.entries(logsByDate)) {
+        if (!Array.isArray(entries)) continue;
+        entries.forEach((entry, idx) => {
+          if (!entry) return;
+          rawLogRows.push(
+            mapEntryToWorkoutLogRow(
+              {
+                ...entry,
+                id: entry.id || toValidUuid(entry.exerciseName, `${id}-${dateKey}-${idx}`),
+                date: entry.date || dateKey,
+              },
+              id,
+              includeProfileId
+            )
+          );
+        });
+      }
 
-    const logRows = dedupeByKey(rawLogRows, (r) => r.id);
-    const customRows = dedupeByKey(
-      dedupeByKey(customExercises.map(mapCustomExerciseToRow), (r) => r.id),
-      (r) => (r.exercise_name || '').toLowerCase() || r.id
-    );
+      const logRows = dedupeByKey(rawLogRows, (r) => r.id);
+      const customRows = dedupeByKey(
+        dedupeByKey(
+          customExercises.map((ex) => mapCustomExerciseToRow(ex, id, includeProfileId)),
+          (r) => r.id
+        ),
+        (r) => (r.exercise_name || '').toLowerCase() || r.id
+      );
+      return { logRows, customRows };
+    };
 
-    const results = await Promise.all([
+    let { logRows, customRows } = buildRows(true);
+    let results = await Promise.all([
       safeUpsertBatch('workout_logs', logRows),
       safeUpsertBatch('custom_exercises', customRows),
     ]);
-    const firstErr = results.find((r) => r.error)?.error || null;
+    let firstErr = results.find((r) => r.error)?.error || null;
+
+    if (firstErr && isMissingProfileColumnError(firstErr)) {
+      if (id !== 'shankar') {
+        return { ok: false, missingProfileColumn: true, error: firstErr };
+      }
+      ({ logRows, customRows } = buildRows(false));
+      results = await Promise.all([
+        safeUpsertBatch('workout_logs', logRows),
+        safeUpsertBatch('custom_exercises', customRows),
+      ]);
+      firstErr = results.find((r) => r.error)?.error || null;
+    }
 
     if (firstErr) {
       return { ok: false, error: firstErr };
@@ -399,13 +596,33 @@ export async function pushAllLocalToSupabase({
   }
 }
 
-export async function pullFromSupabase() {
+export async function pullFromSupabase(profileId = getActiveProfileId()) {
   if (!supabase || !navigator.onLine) return null;
+  const id = sanitizeProfileId(profileId);
   try {
-    const [logsRes, customRes] = await Promise.all([
-      supabase.from('workout_logs').select('*'),
-      supabase.from('custom_exercises').select('*'),
+    let [logsRes, customRes] = await Promise.all([
+      supabase.from('workout_logs').select('*').eq('profile_id', id),
+      supabase.from('custom_exercises').select('*').eq('profile_id', id),
     ]);
+
+    const missingCol =
+      isMissingProfileColumnError(logsRes.error) ||
+      isMissingProfileColumnError(customRes.error);
+
+    if (missingCol) {
+      if (id !== 'shankar') {
+        return {
+          logs: null,
+          customExercises: null,
+          missingProfileColumn: true,
+          error: logsRes.error || customRes.error,
+        };
+      }
+      [logsRes, customRes] = await Promise.all([
+        supabase.from('workout_logs').select('*'),
+        supabase.from('custom_exercises').select('*'),
+      ]);
+    }
 
     const firstError = logsRes.error || customRes.error || null;
 

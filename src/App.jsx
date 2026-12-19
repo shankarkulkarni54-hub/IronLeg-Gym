@@ -15,6 +15,11 @@ import {
   ShieldAlert,
   Sun,
   Moon,
+  User,
+  Check,
+  Pencil,
+  Plus,
+  X,
 } from 'lucide-react';
 import {
   DEFAULT_EXERCISES,
@@ -22,6 +27,11 @@ import {
   inferTrackingType,
 } from './data/exercises';
 import {
+  loadProfiles,
+  saveProfiles,
+  getActiveProfileId,
+  setActiveProfileId,
+  createProfileId,
   loadLocalLogs,
   saveLocalLogs,
   loadLocalCustomExercises,
@@ -102,12 +112,36 @@ export default function App() {
     }
   }, [theme]);
 
-  // Offline-first state
-  const [logsByDate, setLogsByDate] = useState(() => loadLocalLogs());
-  const [customExercises, setCustomExercises] = useState(() =>
-    loadLocalCustomExercises()
+  // Multi-profile state (defaults existing data cleanly to 'shankar')
+  const [profiles, setProfiles] = useState(() => loadProfiles());
+  const [activeProfileId, setActiveProfileIdState] = useState(() =>
+    getActiveProfileId()
   );
-  const [healthIntel, setHealthIntel] = useState(() => loadLocalHealthIntel());
+  const activeProfileIdRef = useRef(activeProfileId);
+  const loadedProfileIdRef = useRef(activeProfileId);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [renamingProfileId, setRenamingProfileId] = useState(null);
+  const [renameValue, setRenameValue] = useState('');
+  const profileMenuRef = useRef(null);
+
+  const activeProfile = useMemo(
+    () =>
+      profiles.find((p) => p.id === activeProfileId) ||
+      profiles[0] || { id: 'shankar', name: 'Shankar' },
+    [profiles, activeProfileId]
+  );
+
+  // Offline-first state (isolated per profile)
+  const [logsByDate, setLogsByDate] = useState(() =>
+    loadLocalLogs(activeProfileId)
+  );
+  const [customExercises, setCustomExercises] = useState(() =>
+    loadLocalCustomExercises(activeProfileId)
+  );
+  const [healthIntel, setHealthIntel] = useState(() =>
+    loadLocalHealthIntel(activeProfileId)
+  );
   const [syncState, setSyncState] = useState(() =>
     !navigator.onLine ? 'offline' : supabase ? 'synced' : 'local'
   );
@@ -149,14 +183,29 @@ export default function App() {
     return Array.from(names);
   }, [logsByDate]);
 
-  // Persist to localStorage on change
+  // Persist to localStorage on change (strictly under loaded profile ID)
   useEffect(() => {
-    saveLocalLogs(logsByDate);
-  }, [logsByDate]);
+    if (loadedProfileIdRef.current !== activeProfileId) return;
+    saveLocalLogs(logsByDate, activeProfileId);
+  }, [logsByDate, activeProfileId]);
 
   useEffect(() => {
-    saveLocalCustomExercises(customExercises);
-  }, [customExercises]);
+    if (loadedProfileIdRef.current !== activeProfileId) return;
+    saveLocalCustomExercises(customExercises, activeProfileId);
+  }, [customExercises, activeProfileId]);
+
+  // Close profile menu on outside click
+  useEffect(() => {
+    if (!showProfileMenu) return;
+    const onPointerDown = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
+        setRenamingProfileId(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [showProfileMenu]);
 
   // Pull-to-refresh state
   const [pullDistance, setPullDistance] = useState(0);
@@ -164,14 +213,23 @@ export default function App() {
   const [syncError, setSyncError] = useState('');
   const [showSyncError, setShowSyncError] = useState(false);
   const touchStartYRef = useRef(null);
-  const latestDataRef = useRef({ logsByDate, customExercises });
+  const latestDataRef = useRef({
+    logsByDate,
+    customExercises,
+    profileId: activeProfileId,
+  });
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
-    latestDataRef.current = { logsByDate, customExercises };
-  }, [logsByDate, customExercises]);
+    latestDataRef.current = {
+      logsByDate,
+      customExercises,
+      profileId: activeProfileId,
+    };
+  }, [logsByDate, customExercises, activeProfileId]);
 
-  const refreshFromSupabase = useCallback(async () => {
+  const refreshFromSupabase = useCallback(async (profileIdOverride) => {
+    const targetProfileId = profileIdOverride || activeProfileIdRef.current;
     if (!supabase || !navigator.onLine) {
       setSyncState(navigator.onLine ? 'local' : 'offline');
       if (!supabase) {
@@ -181,8 +239,30 @@ export default function App() {
     }
     setSyncState('syncing');
 
-    const pushRes = await pushAllLocalToSupabase(latestDataRef.current);
-    const remote = await pullFromSupabase();
+    const pushPayload =
+      latestDataRef.current.profileId === targetProfileId
+        ? latestDataRef.current
+        : {
+            logsByDate: loadLocalLogs(targetProfileId),
+            customExercises: loadLocalCustomExercises(targetProfileId),
+            profileId: targetProfileId,
+          };
+
+    const pushRes = await pushAllLocalToSupabase(pushPayload);
+    const remote = await pullFromSupabase(targetProfileId);
+
+    if (activeProfileIdRef.current !== targetProfileId) return;
+
+    if (pushRes?.missingProfileColumn || remote?.missingProfileColumn) {
+      setSyncState('local');
+      setSyncError(
+        pushRes?.error ||
+          remote?.error ||
+          'Add profile_id columns in Supabase to sync separate profiles.'
+      );
+      setShowSyncError(true);
+      return;
+    }
 
     const err =
       (pushRes && !pushRes.ok && !pushRes.offline ? pushRes.error : null) ||
@@ -204,6 +284,7 @@ export default function App() {
     if (remote.logs && remote.logs.length > 0) {
       const remoteDupIdsToDelete = [];
       setLogsByDate((prev) => {
+        if (activeProfileIdRef.current !== targetProfileId) return prev;
         const next = { ...prev };
         for (const row of remote.logs) {
           const d = row.workout_date || row.date;
@@ -290,6 +371,7 @@ export default function App() {
 
     if (remote.customExercises && remote.customExercises.length > 0) {
       setCustomExercises((prev) => {
+        if (activeProfileIdRef.current !== targetProfileId) return prev;
         const existingIds = new Set(prev.map((c) => c.id));
         const existingNames = new Set(
           prev.map((c) => normalizeExerciseKey(c.name))
@@ -319,14 +401,15 @@ export default function App() {
     setSyncState('synced');
 
     // Quietly pull health intel if table exists in Supabase
-    pullHealthIntelFromSupabase()
+    pullHealthIntelFromSupabase(targetProfileId)
       .then((res) => {
+        if (activeProfileIdRef.current !== targetProfileId) return;
         if (!res?.ok || !res.intel) return;
         setHealthIntel((prev) => {
           const prevTime = Date.parse(prev?.updatedAt || 0) || 0;
           const remoteTime = Date.parse(res.intel.updatedAt || 0) || 0;
           if (remoteTime > prevTime) {
-            saveLocalHealthIntel(res.intel);
+            saveLocalHealthIntel(res.intel, targetProfileId);
             return res.intel;
           }
           return prev;
@@ -342,16 +425,22 @@ export default function App() {
       return;
     }
     if (!supabase || !navigator.onLine) return;
+    if (loadedProfileIdRef.current !== activeProfileId) return;
 
     const timer = setTimeout(async () => {
+      const targetProfileId = activeProfileIdRef.current;
       const res = await pushAllLocalToSupabase({
         logsByDate,
         customExercises,
+        profileId: targetProfileId,
       });
+      if (activeProfileIdRef.current !== targetProfileId) return;
       if (res.ok) {
         setSyncState('synced');
         setSyncError('');
         setShowSyncError(false);
+      } else if (res.missingProfileColumn) {
+        setSyncState('local');
       } else if (!res.offline) {
         setSyncState('error');
         setSyncError(formatSupabaseError(res.error));
@@ -360,7 +449,74 @@ export default function App() {
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [logsByDate, customExercises]);
+  }, [logsByDate, customExercises, activeProfileId]);
+
+  const handleSwitchProfile = useCallback(
+    (nextId) => {
+      if (!nextId || nextId === activeProfileIdRef.current) {
+        setShowProfileMenu(false);
+        return;
+      }
+      setActiveProfileId(nextId);
+      activeProfileIdRef.current = nextId;
+      loadedProfileIdRef.current = nextId;
+
+      const nextLogs = loadLocalLogs(nextId);
+      const nextCustom = loadLocalCustomExercises(nextId);
+      const nextIntel = loadLocalHealthIntel(nextId);
+
+      latestDataRef.current = {
+        logsByDate: nextLogs,
+        customExercises: nextCustom,
+        profileId: nextId,
+      };
+      hasMountedRef.current = false;
+
+      setActiveProfileIdState(nextId);
+      setLogsByDate(nextLogs);
+      setCustomExercises(nextCustom);
+      setHealthIntel(nextIntel);
+      setMuscleFilter(null);
+      setShowProfileMenu(false);
+      setRenamingProfileId(null);
+      setNewProfileName('');
+      setSyncError('');
+      setShowSyncError(false);
+
+      refreshFromSupabase(nextId);
+    },
+    [refreshFromSupabase]
+  );
+
+  const handleAddProfile = (e) => {
+    e?.preventDefault();
+    const trimmed = newProfileName.trim();
+    if (!trimmed) return;
+    const id = createProfileId(
+      trimmed,
+      profiles.map((p) => p.id)
+    );
+    const nextProfiles = [...profiles, { id, name: trimmed }];
+    setProfiles(nextProfiles);
+    saveProfiles(nextProfiles);
+    setNewProfileName('');
+    handleSwitchProfile(id);
+  };
+
+  const handleRenameProfile = (profileId) => {
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setRenamingProfileId(null);
+      return;
+    }
+    const nextProfiles = profiles.map((p) =>
+      p.id === profileId ? { ...p, name: trimmed } : p
+    );
+    setProfiles(nextProfiles);
+    saveProfiles(nextProfiles);
+    setRenamingProfileId(null);
+    setRenameValue('');
+  };
 
   // Network listeners + initial Supabase pull + SW controllerchange reload
   useEffect(() => {
@@ -551,7 +707,7 @@ export default function App() {
     }));
     setShowExercisePicker(false);
     setActiveTab('log');
-    syncWorkoutEntryToSupabase(newEntry).then((r) => {
+    syncWorkoutEntryToSupabase(newEntry, activeProfileIdRef.current).then((r) => {
       if (r.ok) setSyncState('synced');
     });
   };
@@ -566,7 +722,7 @@ export default function App() {
         [selectedDate]: [updatedEntry, ...others],
       };
     });
-    syncWorkoutEntryToSupabase(updatedEntry).then((r) => {
+    syncWorkoutEntryToSupabase(updatedEntry, activeProfileIdRef.current).then((r) => {
       if (r.ok) setSyncState('synced');
     });
   };
@@ -588,13 +744,14 @@ export default function App() {
   const handleAddCustomExercise = (ex) => {
     const key = normalizeExerciseKey(ex?.name);
     if (!key) return;
+    const targetProfileId = activeProfileIdRef.current;
     setCustomExercises((prev) => {
       if (prev.some((c) => normalizeExerciseKey(c.name) === key)) {
         return prev;
       }
       return [ex, ...prev];
     });
-    syncCustomExerciseToSupabase(ex);
+    syncCustomExerciseToSupabase(ex, targetProfileId);
 
     // Silently polish spelling/capitalization in the background
     if (hasAnyLocalAIKey() && ex.name) {
@@ -606,12 +763,13 @@ export default function App() {
         .then((res) => {
           const cleanName = String(res?.correctedText || '').trim();
           if (!cleanName || cleanName === ex.name) return;
+          if (activeProfileIdRef.current !== targetProfileId) return;
 
           setCustomExercises((prev) =>
             prev.map((c) => {
               if (c.id !== ex.id) return c;
               const updated = { ...c, name: cleanName };
-              syncCustomExerciseToSupabase(updated);
+              syncCustomExerciseToSupabase(updated, targetProfileId);
               return updated;
             })
           );
@@ -630,7 +788,7 @@ export default function App() {
                   exerciseName: cleanName,
                   updatedAt: new Date().toISOString(),
                 };
-                syncWorkoutEntryToSupabase(updatedEntry);
+                syncWorkoutEntryToSupabase(updatedEntry, targetProfileId);
                 return updatedEntry;
               });
               next[dateKey] = updatedList;
@@ -643,9 +801,10 @@ export default function App() {
   };
 
   const handleUpdateHealthIntel = (nextIntel) => {
+    const targetProfileId = activeProfileIdRef.current;
     setHealthIntel(nextIntel);
-    saveLocalHealthIntel(nextIntel);
-    syncHealthIntelToSupabase(nextIntel).catch(() => {});
+    saveLocalHealthIntel(nextIntel, targetProfileId);
+    syncHealthIntelToSupabase(nextIntel, targetProfileId).catch(() => {});
   };
 
   const handleDeleteCustomExercise = (exerciseId) => {
@@ -716,7 +875,7 @@ export default function App() {
         [selectedDate]: deduped,
       };
     });
-    syncWorkoutEntryToSupabase(entry);
+    syncWorkoutEntryToSupabase(entry, activeProfileIdRef.current);
     if (switchToLog) {
       setActiveTab('log');
     }
@@ -739,7 +898,9 @@ export default function App() {
       };
     });
 
-    newEntries.forEach((e) => syncWorkoutEntryToSupabase(e));
+    newEntries.forEach((e) =>
+      syncWorkoutEntryToSupabase(e, activeProfileIdRef.current)
+    );
     setActiveTab('log');
   };
 
@@ -880,19 +1041,22 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={refreshFromSupabase}
+              onClick={() => refreshFromSupabase()}
               disabled={syncState === 'syncing'}
-              className={`h-9 px-3 rounded-lg border flex items-center gap-1.5 text-xs font-medium cursor-pointer active:scale-95 transition-colors ${
+              className={`w-9 h-9 rounded-lg border flex items-center justify-center cursor-pointer active:scale-95 transition-colors ${
                 syncState === 'error'
                   ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
                   : 'bg-[#12141A] border-white/[0.08] text-[#F5F5F7] hover:bg-[#181B23]'
               } disabled:opacity-60`}
-              title="Push local data to Supabase and pull cloud data"
+              title={syncState === 'syncing' ? 'Syncing…' : 'Sync with Supabase'}
+              aria-label={syncState === 'syncing' ? 'Syncing' : 'Sync with Supabase'}
             >
-              <CloudUpload className="w-4 h-4 text-[#949BA8]" strokeWidth={1.75} />
-              <span className="whitespace-nowrap">
-                {syncState === 'syncing' ? 'Syncing' : 'Sync'}
-              </span>
+              <CloudUpload
+                className={`w-4 h-4 text-[#949BA8] ${
+                  syncState === 'syncing' ? 'animate-pulse' : ''
+                }`}
+                strokeWidth={1.75}
+              />
             </button>
             <button
               type="button"
@@ -919,6 +1083,212 @@ export default function App() {
                 <span className="w-2 h-2 rounded-full bg-emerald-400 border border-[#090A0D] absolute top-1.5 right-1.5" />
               )}
             </button>
+            <div className="relative" ref={profileMenuRef}>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setShowProfileMenu((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={showProfileMenu}
+                title={`Profile: ${activeProfile.name}`}
+                aria-label={`Active profile: ${activeProfile.name}. Tap to switch.`}
+                className="w-9 h-9 rounded-lg bg-[#12141A] border border-white/[0.08] text-[#949BA8] hover:text-[#F5F5F7] hover:bg-[#181B23] flex items-center justify-center cursor-pointer transition-colors relative"
+                style={
+                  showProfileMenu
+                    ? {
+                        color: theme === 'light' ? '#8F6D1A' : '#E8C568',
+                        borderColor:
+                          theme === 'light'
+                            ? 'rgba(143, 109, 26, 0.35)'
+                            : 'rgba(232, 197, 104, 0.35)',
+                      }
+                    : undefined
+                }
+              >
+                <User className="w-4 h-4" strokeWidth={1.75} />
+              </motion.button>
+
+              <AnimatePresence>
+                {showProfileMenu && (
+                  <motion.div
+                    role="menu"
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute right-0 top-11 z-50 w-56 rounded-2xl p-2 shadow-2xl border border-white/[0.1]"
+                    style={{
+                      backgroundColor:
+                        theme === 'light' ? '#FFFFFF' : '#1C1C1E',
+                      color: theme === 'light' ? '#000000' : '#FFFFFF',
+                      borderColor:
+                        theme === 'light'
+                          ? 'rgba(0,0,0,0.08)'
+                          : 'rgba(255,255,255,0.12)',
+                    }}
+                  >
+                    <div className="px-2 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+                      Switch Profile
+                    </div>
+                    <div className="space-y-0.5">
+                      {profiles.map((p) => {
+                        const isActive = p.id === activeProfileId;
+                        const isEditing = renamingProfileId === p.id;
+                        return (
+                          <div
+                            key={p.id}
+                            className="flex items-center gap-1 rounded-xl px-1.5 py-1 transition-colors"
+                            style={{
+                              backgroundColor: isActive
+                                ? theme === 'light'
+                                  ? 'rgba(143, 109, 26, 0.10)'
+                                  : 'rgba(232, 197, 104, 0.14)'
+                                : 'transparent',
+                            }}
+                          >
+                            {isEditing ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  handleRenameProfile(p.id);
+                                }}
+                                className="flex items-center gap-1 flex-1 min-w-0"
+                              >
+                                <input
+                                  type="text"
+                                  value={renameValue}
+                                  onChange={(e) => setRenameValue(e.target.value)}
+                                  autoFocus
+                                  className="flex-1 min-w-0 h-8 px-2 rounded-lg text-xs outline-none"
+                                  style={{
+                                    backgroundColor:
+                                      theme === 'light' ? '#F2F2F7' : '#2C2C2E',
+                                    color: theme === 'light' ? '#000000' : '#FFFFFF',
+                                  }}
+                                  placeholder="Profile name"
+                                />
+                                <button
+                                  type="submit"
+                                  aria-label="Save name"
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+                                  style={{
+                                    color: theme === 'light' ? '#8F6D1A' : '#E8C568',
+                                  }}
+                                >
+                                  <Check className="w-3.5 h-3.5" strokeWidth={2.2} />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Cancel rename"
+                                  onClick={() => setRenamingProfileId(null)}
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8E8E93] cursor-pointer"
+                                >
+                                  <X className="w-3.5 h-3.5" strokeWidth={2} />
+                                </button>
+                              </form>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => handleSwitchProfile(p.id)}
+                                  className="flex-1 min-w-0 h-9 flex items-center gap-2 px-1 text-left cursor-pointer"
+                                >
+                                  <span
+                                    className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
+                                    style={{
+                                      backgroundColor: isActive
+                                        ? theme === 'light'
+                                          ? '#8F6D1A'
+                                          : '#E8C568'
+                                        : theme === 'light'
+                                          ? '#E5E5EA'
+                                          : '#2C2C2E',
+                                      color: isActive
+                                        ? theme === 'light'
+                                          ? '#FFFFFF'
+                                          : '#000000'
+                                        : theme === 'light'
+                                          ? '#000000'
+                                          : '#FFFFFF',
+                                    }}
+                                  >
+                                    {(p.name || 'U').charAt(0).toUpperCase()}
+                                  </span>
+                                  <span className="text-[13px] font-medium truncate flex-1">
+                                    {p.name}
+                                  </span>
+                                  {isActive && (
+                                    <Check
+                                      className="w-3.5 h-3.5 shrink-0"
+                                      strokeWidth={2.4}
+                                      style={{
+                                        color:
+                                          theme === 'light' ? '#8F6D1A' : '#E8C568',
+                                      }}
+                                    />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Rename ${p.name}`}
+                                  onClick={() => {
+                                    setRenamingProfileId(p.id);
+                                    setRenameValue(p.name);
+                                  }}
+                                  className="w-7 h-7 rounded-lg flex items-center justify-center text-[#8E8E93] hover:text-current cursor-pointer shrink-0"
+                                >
+                                  <Pencil className="w-3 h-3" strokeWidth={1.8} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div
+                      className="my-2 h-px"
+                      style={{
+                        backgroundColor:
+                          theme === 'light'
+                            ? 'rgba(0,0,0,0.08)'
+                            : 'rgba(255,255,255,0.08)',
+                      }}
+                    />
+
+                    <form onSubmit={handleAddProfile} className="flex items-center gap-1.5 px-1">
+                      <input
+                        type="text"
+                        value={newProfileName}
+                        onChange={(e) => setNewProfileName(e.target.value)}
+                        placeholder="Add profile..."
+                        aria-label="New profile name"
+                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg text-xs outline-none"
+                        style={{
+                          backgroundColor:
+                            theme === 'light' ? '#F2F2F7' : '#2C2C2E',
+                          color: theme === 'light' ? '#000000' : '#FFFFFF',
+                        }}
+                      />
+                      <button
+                        type="submit"
+                        aria-label="Add profile"
+                        disabled={!newProfileName.trim()}
+                        className="h-8 px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold cursor-pointer disabled:opacity-40"
+                        style={{
+                          backgroundColor:
+                            theme === 'light' ? '#8F6D1A' : '#E8C568',
+                          color: theme === 'light' ? '#FFFFFF' : '#000000',
+                        }}
+                      >
+                        <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
+                      </button>
+                    </form>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
         {syncState === 'error' && showSyncError && syncError && (
@@ -1104,6 +1474,8 @@ export default function App() {
         {activeTab === 'coach' && (
           <div className="max-w-xl mx-auto px-4 pt-4 pb-[calc(152px+env(safe-area-inset-bottom))]">
             <AICoachCard
+              key={activeProfileId}
+              profileId={activeProfileId}
               logsByDate={logsByDate}
               todayLogEntries={currentDayEntries}
               selectedDate={selectedDate}

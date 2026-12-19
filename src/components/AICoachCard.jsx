@@ -23,35 +23,11 @@ import {
 } from '../lib/ai';
 import { inferTrackingType } from '../data/exercises';
 import { addDays, toDateKey } from '../utils/workoutMath';
+import {
+  loadStoredCoachPlanForProfile,
+  saveStoredCoachPlanForProfile,
+} from '../lib/supabase';
 import ExerciseDemoPanel from './ExerciseDemoPanel';
-
-const ACTIVE_COACH_PLAN_KEY = 'ironleg_active_coach_plan';
-
-function loadStoredCoachPlan() {
-  try {
-    const raw = localStorage.getItem(ACTIVE_COACH_PLAN_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.exercises) || parsed.exercises.length === 0) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveStoredCoachPlan(plan) {
-  try {
-    if (!plan || !Array.isArray(plan.exercises) || plan.exercises.length === 0) {
-      localStorage.removeItem(ACTIVE_COACH_PLAN_KEY);
-    } else {
-      localStorage.setItem(ACTIVE_COACH_PLAN_KEY, JSON.stringify(plan));
-    }
-  } catch (e) {
-    console.warn('Failed to persist active coach plan', e);
-  }
-}
 
 function buildThirtyDaySummary(logsByDate = {}, todayKey) {
   const cutoff30 = addDays(todayKey, -30);
@@ -102,6 +78,7 @@ function buildThirtyDaySummary(logsByDate = {}, todayKey) {
 }
 
 export default function AICoachCard({
+  profileId = 'shankar',
   logsByDate,
   todayLogEntries = [],
   selectedDate,
@@ -116,7 +93,7 @@ export default function AICoachCard({
   const [swappingIndex, setSwappingIndex] = useState(null);
   const [swappedOutNames, setSwappedOutNames] = useState([]);
   const [error, setError] = useState('');
-  const [plan, setPlan] = useState(() => loadStoredCoachPlan());
+  const [plan, setPlan] = useState(() => loadStoredCoachPlanForProfile(profileId));
   const [exerciseCount, setExerciseCount] = useState(5);
   const [expandedCards, setExpandedCards] = useState({});
   const [expandedRecoveryGroup, setExpandedRecoveryGroup] = useState(null); // null | 'upper' | 'lower'
@@ -132,8 +109,8 @@ export default function AICoachCard({
   const galleryPickerRef = useRef(null);
 
   useEffect(() => {
-    saveStoredCoachPlan(plan);
-  }, [plan]);
+    saveStoredCoachPlanForProfile(plan, profileId);
+  }, [plan, profileId]);
 
   const toggleCard = (idx) => {
     setExpandedCards((prev) => ({
@@ -147,7 +124,7 @@ export default function AICoachCard({
     const remaining = plan.exercises.filter((_, i) => i !== idx);
     const isLast = remaining.length === 0;
     if (isLast) {
-      saveStoredCoachPlan(null);
+      saveStoredCoachPlanForProfile(null, profileId);
       setExpandedCards({});
       setPlan(null);
       onAddSingleExercise(ex, true);
@@ -885,7 +862,7 @@ export default function AICoachCard({
             type="button"
             onClick={() => {
               const exercisesToLoad = plan.exercises;
-              saveStoredCoachPlan(null);
+              saveStoredCoachPlanForProfile(null, profileId);
               setPlan(null);
               onLoadPlan(exercisesToLoad);
             }}
